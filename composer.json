@@ -1,6 +1,6 @@
 {
     "name": "kariricode/service-client",
-    "description": "Protocol-agnostic service client with interceptor pipeline — the outbound mirror of KaririCode Router",
+    "description": "Protocol-agnostic client for outbound service calls: unary, streaming and bidirectional calls over HTTP, GraphQL, gRPC, SSE and WebSocket transports, through an interceptor pipeline (retry, circuit breaker, auth, tracing, rate limit, timeout, logging)",
     "type": "library",
     "license": "MIT",
     "keywords": [
@@ -8,7 +8,7 @@
         "grpc-client",
         "graphql-client",
         "websocket-client",
-        "service-mesh",
+        "sse",
         "interceptor",
         "circuit-breaker",
         "retry",
@@ -16,24 +16,27 @@
         "kariricode",
         "arfa"
     ],
+    "homepage": "https://github.com/KaririCode-PHP/service-client",
     "authors": [
         {
             "name": "Walmir Silva",
             "email": "walmir.silva@kariricode.org"
         }
     ],
+    "support": {
+        "issues": "https://github.com/KaririCode-PHP/service-client/issues",
+        "source": "https://github.com/KaririCode-PHP/service-client",
+        "security": "https://github.com/KaririCode-PHP/service-client/blob/main/SECURITY.md"
+    },
     "require": {
-        "php": ">=8.4",
-        "kariricode/contract": "^4.0"
+        "php": "^8.4",
+        "kariricode/contract": "^2.11",
+        "kariricode/exception": "^2.0.2"
     },
     "suggest": {
-        "kariricode/circuit-breaker": "Circuit breaking for transport failures (^4.0)",
-        "kariricode/rate-limiter": "Client-side rate limiting (^4.0)",
-        "kariricode/observability": "Distributed tracing and metrics (^4.0)",
-        "kariricode/authenticator": "Automatic credential injection (^4.0)",
-        "kariricode/async-helper": "Backoff strategies for retry (^4.0)",
-        "kariricode/serializer": "Request/response serialization (^4.0)",
-        "kariricode/cache": "Response caching interceptor (^4.0)"
+        "kariricode/circuit-breaker": "A Resilience\\CircuitBreaker of kariricode/contract for CircuitBreakerBridge",
+        "kariricode/rate-limiter": "A Resilience\\RateLimiter of kariricode/contract for RateLimiterBridge",
+        "kariricode/observability": "Span and metric callbacks for ObservabilityBridge"
     },
     "autoload": {
         "psr-4": {
@@ -46,15 +49,56 @@
         }
     },
     "scripts": {
-        "test": "phpunit",
-        "test-conformance": "phpunit --testsuite=conformance"
+        "test": "kcode test",
+        "test-unit": "kcode test --testsuite=unit,integration",
+        "test-conformance": "kcode test --testsuite=conformance",
+        "phpstan": "kcode run phpstan analyse --no-progress --memory-limit=1G",
+        "psalm": "kcode run psalm --no-cache --show-info=false",
+        "complexity": "@php tools/complexity.php",
+        "mutation": [
+            "Composer\\Config::disableProcessTimeout",
+            "kcode run infection --threads=max --only-covering-test-cases --no-progress --show-mutations=0"
+        ],
+        "security": [
+            "@composer validate --strict",
+            "@composer audit --locked",
+            "@composer audit --locked --working-dir=.kcode",
+            "@php tools/secret-scan.php",
+            "@php tools/secret-scan.php --self-test"
+        ],
+        "sbom": "@php tools/sbom.php sbom.cdx.json",
+        "cs-check": "kcode cs:fix --check",
+        "cs-fix": "kcode cs:fix",
+        "check": [
+            "@cs-check",
+            "@phpstan",
+            "@psalm",
+            "@complexity",
+            "@test",
+            "@mutation"
+        ]
     },
+    "config": {
+        "sort-packages": true,
+        "optimize-autoloader": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
     "extra": {
-        "arfa": {
-            "version": "1.3",
-            "level": 1,
-            "error-codes": "SC-6000-6099"
+        "kariricode": {
+            "arfa": {
+                "version": "1.3",
+                "level": 1
+            },
+            "asvs": {
+                "version": "5.0",
+                "level": 2
+            },
+            "spec": "4.3.3",
+            "error-code-range": "SC 6400–6499"
+        },
+        "branch-alias": {
+            "dev-main": "4.x-dev"
         }
-    },
-    "minimum-stability": "stable"
+    }
 }
