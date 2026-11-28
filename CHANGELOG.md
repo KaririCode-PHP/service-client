@@ -84,7 +84,8 @@ conformance pass of 2026-11-28 to KaririCode Specification V4.3.3.
 - RetryInterceptor repeated a POST after a 502, a 504 or a dropped
   connection, which could duplicate a payment; its jitter could exceed
   the maximum delay, it ignored Retry-After, and `maxAttempts: 0` threw
-  without sending.
+  without sending. A Retry-After HTTP-date is read with an explicit
+  IMF-fixdate format, not `DATE_RFC7231`, which PHP 8.5 deprecates.
 - Header values and methods went to the wire unchecked, so input with
   CR LF could inject headers or a request (CWE-113).
 - Redirects were followed with the original headers, Authorization

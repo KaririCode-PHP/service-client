@@ -63,6 +63,9 @@ final readonly class RetryInterceptor implements Interceptor
     /** Transport failures repeated when the request is safe to repeat. */
     private const array RETRYABLE_FAILURES = [ScCode::ConnectionFailed, ScCode::Timeout];
 
+    /** The IMF-fixdate of an HTTP-date, always in GMT (RFC 9110 §5.6.7); PHP 8.5 deprecates DATE_RFC7231. */
+    private const string IMF_FIXDATE = 'D, d M Y H:i:s \G\M\T';
+
     /**
      * @param (\Closure(int): void)|null $sleep waits the given milliseconds; usleep() when null
      *
@@ -161,7 +164,7 @@ final readonly class RetryInterceptor implements Interceptor
             return (int) $value * 1000;
         }
 
-        $date = \DateTimeImmutable::createFromFormat(format: DATE_RFC7231, datetime: $value, timezone: new \DateTimeZone('UTC'));
+        $date = \DateTimeImmutable::createFromFormat(format: self::IMF_FIXDATE, datetime: $value, timezone: new \DateTimeZone('UTC'));
 
         return $date === false ? null : max(0, ($date->getTimestamp() - time()) * 1000);
     }
