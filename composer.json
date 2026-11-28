@@ -1,0 +1,60 @@
+{
+    "name": "kariricode/service-client",
+    "description": "Protocol-agnostic service client with interceptor pipeline — the outbound mirror of KaririCode Router",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [
+        "http-client",
+        "grpc-client",
+        "graphql-client",
+        "websocket-client",
+        "service-mesh",
+        "interceptor",
+        "circuit-breaker",
+        "retry",
+        "protocol-agnostic",
+        "kariricode",
+        "arfa"
+    ],
+    "authors": [
+        {
+            "name": "Walmir Silva",
+            "email": "walmir.silva@kariricode.org"
+        }
+    ],
+    "require": {
+        "php": ">=8.4",
+        "kariricode/contract": "^4.0"
+    },
+    "suggest": {
+        "kariricode/circuit-breaker": "Circuit breaking for transport failures (^4.0)",
+        "kariricode/rate-limiter": "Client-side rate limiting (^4.0)",
+        "kariricode/observability": "Distributed tracing and metrics (^4.0)",
+        "kariricode/authenticator": "Automatic credential injection (^4.0)",
+        "kariricode/async-helper": "Backoff strategies for retry (^4.0)",
+        "kariricode/serializer": "Request/response serialization (^4.0)",
+        "kariricode/cache": "Response caching interceptor (^4.0)"
+    },
+    "autoload": {
+        "psr-4": {
+            "KaririCode\\ServiceClient\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "KaririCode\\ServiceClient\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "test-conformance": "phpunit --testsuite=conformance"
+    },
+    "extra": {
+        "arfa": {
+            "version": "1.3",
+            "level": 1,
+            "error-codes": "SC-6000-6099"
+        }
+    },
+    "minimum-stability": "stable"
+}
