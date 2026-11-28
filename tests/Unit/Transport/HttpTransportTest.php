@@ -1,0 +1,121 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\ServiceClient\Tests\Unit\Transport;
+
+use KaririCode\ServiceClient\Enum\Protocol;
+use KaririCode\ServiceClient\Exception\ConfigurationException;
+use KaririCode\ServiceClient\Exception\RequestException;
+use KaririCode\ServiceClient\Exception\TransportException;
+use KaririCode\ServiceClient\Transport\HttpTransport;
+use KaririCode\ServiceClient\Transport\SseTransport;
+use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * What the HTTP transports decide before a byte is sent, and how they
+ * report a refused connection; tests/Integration exercises them against
+ * a real server.
+ */
+final class HttpTransportTest extends TestCase
+{
+    public function testAMethodThatIsNotATokenIsRejectedBeforeConnecting(): void
+    {
+        try {
+            new HttpTransport()->send($this->request(method: "GET / HTTP/1.1\r\nHost: evil"));
+            self::fail('the method must be rejected');
+        } catch (RequestException $exception) {
+            self::assertSame(6471, $exception->getCode());
+            self::assertStringNotContainsString("\n", $exception->getMessage());
+        }
+    }
+
+    public function testAPathWithControlCharactersOrSpacesIsRejected(): void
+    {
+        foreach (["/a\r\nX-Admin: 1", '/a b', "/a\0", 42] as $path) {
+            try {
+                new HttpTransport()->send($this->request(path: $path));
+                self::fail('the path must be rejected');
+            } catch (RequestException $exception) {
+                self::assertSame(6472, $exception->getCode());
+                self::assertSame('[SC_6472] Request path contains control characters or spaces.', $exception->getMessage());
+            }
+        }
+    }
+
+    public function testARequestWithoutAnEndpointMustGoThroughTheClient(): void
+    {
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionMessage('the request has no endpoint; send it through ServiceClient');
+
+        new HttpTransport()->send(ServiceRequest::http('svc', 'GET', '/'));
+    }
+
+    public function testAPayloadJsonCannotEncodeIsRejected(): void
+    {
+        foreach ([['amount' => INF], ['name' => "\xB1\x31"]] as $payload) {
+            try {
+                new HttpTransport()->send($this->request(method: 'POST', payload: $payload));
+                self::fail('the payload must be rejected');
+            } catch (RequestException $exception) {
+                self::assertSame(6431, $exception->getCode());
+                self::assertInstanceOf(\JsonException::class, $exception->getPrevious());
+            }
+        }
+    }
+
+    public function testARefusedConnectionNamesTheCauseButNotTheUrl(): void
+    {
+        try {
+            new HttpTransport(defaultTimeoutSeconds: 2.0)->send($this->request(path: '/charges?token=s3cr3t'));
+            self::fail('nothing listens on port 1');
+        } catch (TransportException $exception) {
+            self::assertSame(6410, $exception->getCode());
+            self::assertStringStartsWith('[SC_6410] Connection to service "svc" failed: ', $exception->getMessage());
+            self::assertStringNotContainsString('s3cr3t', $exception->getMessage());
+            self::assertStringNotContainsString('127.0.0.1:1', $exception->getMessage());
+        }
+    }
+
+    public function testTheSseTransportConnectsWhenIteratedAndReportsARefusalAlike(): void
+    {
+        $stream = new SseTransport()->stream($this->request(path: '/stream'));
+
+        $this->expectException(TransportException::class);
+        $this->expectExceptionCode(6410);
+
+        $stream->current();
+    }
+
+    public function testTheSettingsMustBePositive(): void
+    {
+        foreach ([[0.0, 1], [1.0, 0]] as [$timeout, $limit]) {
+            try {
+                new HttpTransport(defaultTimeoutSeconds: $timeout, maxResponseBytes: $limit);
+                self::fail('the settings must be rejected');
+            } catch (ConfigurationException $exception) {
+                self::assertStringContainsString('Invalid HttpTransport configuration', $exception->getMessage());
+            }
+        }
+    }
+
+    public function testEachTransportSupportsItsProtocol(): void
+    {
+        self::assertTrue(new HttpTransport()->supports(Protocol::Http));
+        self::assertFalse(new HttpTransport()->supports(Protocol::GraphQL));
+        self::assertTrue(new SseTransport()->supports(Protocol::Sse));
+        self::assertFalse(new SseTransport()->supports(Protocol::Http));
+    }
+
+    private function request(string $method = 'GET', mixed $path = '/', mixed $payload = null): ServiceRequest
+    {
+        return new ServiceRequest(
+            service: 'svc',
+            method: $method,
+            protocol: Protocol::Http,
+            payload: $payload,
+            metadata: ['_endpoint' => 'http://127.0.0.1:1', 'path' => $path],
+        );
+    }
+}

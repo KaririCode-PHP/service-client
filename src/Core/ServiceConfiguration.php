@@ -6,18 +6,43 @@ namespace KaririCode\ServiceClient\Core;
 
 use KaririCode\ServiceClient\Contract\Interceptor;
 use KaririCode\ServiceClient\Contract\StreamInterceptor;
+use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
 
-// ── Core ─────────────────────────────────────────────────────────────
-// Per-service configuration: endpoint + interceptor chain.
-// Built via ServiceClientFactory, consumed by ServiceClient.
-// ──────────────────────────────────────────────────────────────────
+// ── Core: ServiceConfiguration ───────────────────────────────────────
+// Per-service endpoint, interceptors and default timeout.
+// ─────────────────────────────────────────────────────────────────────
 
+/**
+ * The settings of one service: its endpoint (which takes precedence over
+ * the resolver), the interceptors that run after the global ones, and a
+ * default timeout for its requests that have none.
+ *
+ * Preconditions: a default timeout, when given, is greater than zero.
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $factory->configureService('payments', new ServiceConfiguration(
+ *         endpoint: new ServiceEndpoint(host: 'payments.internal', port: 443, protocol: Protocol::Http),
+ *         interceptors: [AuthInterceptor::bearer($token), new CircuitBreakerInterceptor()],
+ *         defaultTimeoutSeconds: 2.0,
+ *     ));
+ *
+ * References: ADR-001, ADR-004. ARFA 1.3 P2: immutable values.
+ *
+ * @see https://github.com/KaririCode-PHP/service-client/blob/main/docs/adr/ADR-001-interceptor-pipeline.md
+ */
 final readonly class ServiceConfiguration
 {
     /**
      * @param list<Interceptor>       $interceptors
      * @param list<StreamInterceptor> $streamInterceptors
+     *
+     * @throws ConfigurationException When the default timeout is not greater than zero
      */
     public function __construct(
         public ServiceEndpoint $endpoint,
@@ -25,5 +50,8 @@ final readonly class ServiceConfiguration
         public array $streamInterceptors = [],
         public ?float $defaultTimeoutSeconds = null,
     ) {
+        if ($defaultTimeoutSeconds !== null && $defaultTimeoutSeconds <= 0.0) {
+            throw ConfigurationException::invalidConfiguration('ServiceConfiguration', 'the default timeout must be greater than zero');
+        }
     }
 }

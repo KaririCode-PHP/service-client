@@ -4,11 +4,36 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\ValueObject;
 
-// ── Value Object ─────────────────────────────────────────────────────
-// Protocol-agnostic outbound response.
-// Wraps the raw response with protocol-independent accessors.
-// ──────────────────────────────────────────────────────────────────
+use KaririCode\ServiceClient\Exception\ResponseException;
 
+// ── Value Object: ServiceResponse ────────────────────────────────────
+// A protocol-agnostic response; immutable.
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * A protocol-agnostic response: the status (HTTP, or the HTTP equivalent
+ * of a gRPC status), the body, the headers, the metadata transports and
+ * interceptors add (`attempts` from RetryInterceptor, `trace_id` from
+ * TracingInterceptor, `grpc_status`, `event_type`) and the duration.
+ *
+ * Preconditions: none.
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $response = $client->call($request)->response;
+ *     if ($response->isSuccess()) {
+ *         $charge = $response->json();
+ *     }
+ *
+ * References: ADR-004; RFC 9110 §15 (status codes); RFC 8259 (JSON).
+ * ARFA 1.3 P2: immutable values.
+ *
+ * @see https://www.rfc-editor.org/rfc/rfc9110#section-15
+ */
 final readonly class ServiceResponse
 {
     /**
@@ -21,8 +46,7 @@ final readonly class ServiceResponse
         public array $headers = [],
         public array $metadata = [],
         public float $durationMs = 0.0,
-    ) {
-    }
+    ) {}
 
     public function isSuccess(): bool
     {
@@ -39,19 +63,55 @@ final readonly class ServiceResponse
         return $this->statusCode >= 500;
     }
 
-    /** @return array<string, mixed> */
+    /** The value of a header, matched without regard to case; null when absent. */
+    public function header(string $name): ?string
+    {
+        foreach ($this->headers as $key => $value) {
+            if (strcasecmp(strval($key), $name) === 0) {
+                return $value;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The body as an array: an array body as it is, a JSON text decoded (a
+     * decoded scalar under the key "data"), any other body empty.
+     *
+     * @return array<array-key, mixed>
+     *
+     * @throws ResponseException When a string body is not valid JSON
+     */
     public function json(): array
     {
         if (is_array($this->body)) {
             return $this->body;
         }
 
-        if (is_string($this->body)) {
-            $decoded = json_decode($this->body, true, 512, JSON_THROW_ON_ERROR);
-
-            return is_array($decoded) ? $decoded : ['data' => $decoded];
+        if (!is_string($this->body)) {
+            return [];
         }
 
-        return [];
+        try {
+            /** @var mixed $decoded a response body is untyped */
+            $decoded = json_decode(json: $this->body, associative: true, depth: 512, flags: JSON_THROW_ON_ERROR);
+        } catch (\JsonException $exception) {
+            throw ResponseException::notDecodable($exception->getMessage(), $exception);
+        }
+
+        return is_array($decoded) ? $decoded : ['data' => $decoded];
+    }
+
+    /** @param array<string, mixed> $metadata */
+    public function withMetadata(array $metadata): self
+    {
+        return new self(
+            statusCode: $this->statusCode,
+            body: $this->body,
+            headers: $this->headers,
+            metadata: [...$this->metadata, ...$metadata],
+            durationMs: $this->durationMs,
+        );
     }
 }

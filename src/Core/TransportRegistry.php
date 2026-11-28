@@ -7,13 +7,35 @@ namespace KaririCode\ServiceClient\Core;
 use KaririCode\ServiceClient\Contract\BidirectionalTransport;
 use KaririCode\ServiceClient\Contract\StreamingTransport;
 use KaririCode\ServiceClient\Contract\Transport;
-use KaririCode\ServiceClient\Exception\ServiceClientException;
+use KaririCode\ServiceClient\Enum\Protocol;
+use KaririCode\ServiceClient\Exception\ConfigurationException;
 
-// ── Core ─────────────────────────────────────────────────────────────
-// Registry of transport implementations indexed by protocol.
-// Auto-selects the correct transport for a given protocol string.
-// ──────────────────────────────────────────────────────────────────
+// ── Core: TransportRegistry ──────────────────────────────────────────
+// The transports of each call pattern, chosen by protocol.
+// ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Holds the transports of each call pattern (unary, streaming,
+ * bidirectional) and picks, for a protocol, the first registered one that
+ * supports it.
+ *
+ * Preconditions: register every transport before the first call.
+ *
+ * Thread-safety: the register methods change the instance; register at
+ * boot, then only look up.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $transports = new TransportRegistry();
+ *     $transports->registerTransport(new HttpTransport());
+ *     $transports->registerStreamingTransport(new SseTransport());
+ *
+ * References: ADR-001, ADR-002.
+ *
+ * @see https://github.com/KaririCode-PHP/service-client/blob/main/docs/adr/ADR-002-protocol-enum.md
+ */
 final class TransportRegistry
 {
     /** @var list<Transport> */
@@ -40,7 +62,8 @@ final class TransportRegistry
         $this->bidirectional[] = $transport;
     }
 
-    public function transport(string $protocol): Transport
+    /** @throws ConfigurationException When no unary transport supports the protocol */
+    public function transport(Protocol $protocol): Transport
     {
         foreach ($this->unary as $transport) {
             if ($transport->supports($protocol)) {
@@ -48,10 +71,11 @@ final class TransportRegistry
             }
         }
 
-        throw ServiceClientException::transportNotFound($protocol);
+        throw ConfigurationException::transportNotFound($protocol, 'unary');
     }
 
-    public function streamingTransport(string $protocol): StreamingTransport
+    /** @throws ConfigurationException When no streaming transport supports the protocol */
+    public function streamingTransport(Protocol $protocol): StreamingTransport
     {
         foreach ($this->streaming as $transport) {
             if ($transport->supports($protocol)) {
@@ -59,10 +83,11 @@ final class TransportRegistry
             }
         }
 
-        throw ServiceClientException::transportNotFound($protocol . ' (streaming)');
+        throw ConfigurationException::transportNotFound($protocol, 'streaming');
     }
 
-    public function bidirectionalTransport(string $protocol): BidirectionalTransport
+    /** @throws ConfigurationException When no bidirectional transport supports the protocol */
+    public function bidirectionalTransport(Protocol $protocol): BidirectionalTransport
     {
         foreach ($this->bidirectional as $transport) {
             if ($transport->supports($protocol)) {
@@ -70,6 +95,6 @@ final class TransportRegistry
             }
         }
 
-        throw ServiceClientException::transportNotFound($protocol . ' (bidirectional)');
+        throw ConfigurationException::transportNotFound($protocol, 'bidirectional');
     }
 }

@@ -5,98 +5,115 @@ declare(strict_types=1);
 namespace KaririCode\ServiceClient\Transport;
 
 use KaririCode\ServiceClient\Contract\Transport;
+use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ServiceClientException;
+use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
-// ── Transport ────────────────────────────────────────────────────────
-// gRPC unary transport.
-// Delegates to ext-grpc when available, or to grpc-over-http/2.
-//
-// In production, inject the Grpc\Channel from KaririCode\Grpc.
-// This implementation provides the contract and duck-typed bridge.
-// ──────────────────────────────────────────────────────────────────
+// ── Transport: GrpcTransport ─────────────────────────────────────────
+// Unary gRPC through an injected invoker.
+// ─────────────────────────────────────────────────────────────────────
 
-final class GrpcTransport implements Transport
+/**
+ * Sends unary gRPC calls through an invoker the application supplies, so
+ * the package needs neither ext-grpc nor a code generator: the invoker
+ * gets the target ("host:port"), the method path, the payload and the
+ * metadata (the request headers), and returns `[response, status]` the
+ * way ext-grpc's `wait()` does, with `status->code` an integer. The gRPC
+ * status maps to its HTTP equivalent; the code and details stay in the
+ * `grpc_status` and `grpc_details` metadata.
+ *
+ * Preconditions: an invoker is given; it returns an array whose second
+ * element is an object with an integer `code`.
+ *
+ * Thread-safety: no state of its own; the invoker's channels are its
+ * own.
+ *
+ * Side effects: whatever the invoker does (network I/O).
+ *
+ * Example:
+ *
+ *     $grpc = new GrpcTransport(static fn(string $target, string $method, mixed $message, array $metadata): array
+ *         => $stubs->for($target)->unary($method, $message, $metadata)->wait());
+ *
+ * References: ADR-002; gRPC "Status codes"; google.rpc.Code (HTTP
+ * mapping).
+ *
+ * @see https://grpc.github.io/grpc/core/md_doc_statuscodes.html
+ */
+final readonly class GrpcTransport implements Transport
 {
-    /**
-     * @param callable(string, string, mixed, array<string, string>): array{0: mixed, 1: object, 2: object}|null $grpcInvoker
-     *   Signature: fn(host, method, payload, metadata) => [response, status, metadata]
-     */
-    public function __construct(
-        private readonly ?\Closure $grpcInvoker = null,
-    ) {
-    }
+    /** HTTP equivalents of the gRPC status codes, in code order (google.rpc.Code). */
+    private const array HTTP_STATUS = [200, 499, 500, 400, 504, 404, 409, 403, 429, 400, 409, 400, 501, 500, 503, 500, 401];
 
+    /** @param (\Closure(string, string, mixed, array<string, string>): mixed)|null $invoker */
+    public function __construct(private ?\Closure $invoker = null) {}
+
+    #[\Override]
     public function send(ServiceRequest $request): ServiceResponse
     {
-        if ($this->grpcInvoker === null) {
-            throw ServiceClientException::transportError(
-                $request->service,
-                'gRPC invoker not configured. Inject a Closure or use KaririCode\\Grpc bridge.',
-            );
+        if ($this->invoker === null) {
+            throw TransportException::transportError($request->service, 'no gRPC invoker is configured');
         }
 
-        $host = ($request->metadata['_endpoint'] ?? '') ?: ($request->metadata['_host'] ?? 'localhost');
+        $target = sprintf('%s:%s', $this->metadata($request, '_host'), $this->metadata($request, '_port'));
         $start = hrtime(true);
 
         try {
-            [$response, $status] = ($this->grpcInvoker)(
-                $host,
-                $request->method,
-                $request->payload,
-                $request->headers,
-            );
-        } catch (\Throwable $e) {
-            throw ServiceClientException::transportError($request->service, $e->getMessage(), $e);
+            /** @var mixed $result an invoker's answer is checked below */
+            $result = ($this->invoker)($target, $request->method, $request->payload, $request->headers);
+        } catch (ServiceClientException $exception) {
+            throw $exception;
+        } catch (\Throwable $exception) {
+            throw TransportException::transportError(service: $request->service, reason: 'the gRPC invoker failed', previous: $exception);
         }
 
-        $durationMs = (hrtime(true) - $start) / 1_000_000;
-
-        // gRPC status code 0 = OK
-        $grpcCode = is_object($status) && property_exists($status, 'code')
-            ? (int) $status->code
-            : 0;
-
-        $httpEquivalent = $this->grpcToHttp($grpcCode);
+        $unpacked = $this->unpack(result: $result, request: $request);
 
         return new ServiceResponse(
-            statusCode: $httpEquivalent,
-            body: $response,
-            metadata: ['grpc_status' => $grpcCode],
-            durationMs: $durationMs,
+            statusCode: self::HTTP_STATUS[$unpacked[1]] ?? 500,
+            body: $unpacked[0],
+            metadata: ['grpc_status' => $unpacked[1], 'grpc_details' => $unpacked[2]],
+            durationMs: (hrtime(true) - $start) / 1_000_000,
         );
     }
 
-    public function supports(string $protocol): bool
+    #[\Override]
+    public function supports(Protocol $protocol): bool
     {
-        return $protocol === 'Grpc';
+        return $protocol === Protocol::Grpc;
     }
 
-    // ── Internal ──────────────────────────────────────────────────
-
-    private function grpcToHttp(int $grpcCode): int
+    private function metadata(ServiceRequest $request, string $key): string
     {
-        // google.golang.org/grpc/codes → HTTP status mapping
-        return match ($grpcCode) {
-            0 => 200,    // OK
-            1 => 499,    // CANCELLED
-            2 => 500,    // UNKNOWN
-            3 => 400,    // INVALID_ARGUMENT
-            4 => 504,    // DEADLINE_EXCEEDED
-            5 => 404,    // NOT_FOUND
-            6 => 409,    // ALREADY_EXISTS
-            7 => 403,    // PERMISSION_DENIED
-            8 => 429,    // RESOURCE_EXHAUSTED
-            9 => 400,    // FAILED_PRECONDITION
-            10 => 409,   // ABORTED
-            11 => 400,   // OUT_OF_RANGE
-            12 => 501,   // UNIMPLEMENTED
-            13 => 500,   // INTERNAL
-            14 => 503,   // UNAVAILABLE
-            15 => 500,   // DATA_LOSS
-            16 => 401,   // UNAUTHENTICATED
-            default => 500,
-        };
+        /** @var mixed $value metadata is untyped */
+        $value = $request->metadata[$key] ?? '';
+
+        return is_scalar($value) ? (string) $value : '';
+    }
+
+    /**
+     * The response message, the status code and its details.
+     *
+     * @return array{0: mixed, 1: int, 2: string}
+     *
+     * @throws TransportException When the invoker returned no status
+     */
+    private function unpack(mixed $result, ServiceRequest $request): array
+    {
+        /** @var mixed $status checked below */
+        $status = is_array($result) ? ($result[1] ?? null) : null;
+        $fields = is_object($status) ? get_object_vars($status) : [];
+        $code = $fields['code'] ?? null;
+
+        if (!is_array($result) || !is_int($code)) {
+            throw TransportException::transportError($request->service, 'the gRPC invoker returned no status code');
+        }
+
+        /** @var mixed $details checked below */
+        $details = $fields['details'] ?? '';
+
+        return [$result[0] ?? null, $code, is_string($details) ? $details : ''];
     }
 }

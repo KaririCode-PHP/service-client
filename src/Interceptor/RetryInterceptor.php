@@ -5,144 +5,179 @@ declare(strict_types=1);
 namespace KaririCode\ServiceClient\Interceptor;
 
 use KaririCode\ServiceClient\Contract\Interceptor;
-use KaririCode\ServiceClient\Exception\ServiceClientException;
+use KaririCode\ServiceClient\Exception\ConfigurationException;
+use KaririCode\ServiceClient\Exception\ScCode;
+use KaririCode\ServiceClient\Exception\TransportException;
+use KaririCode\ServiceClient\ValueObject\Backoff;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
-// ── Interceptor ──────────────────────────────────────────────────────
-// Retries failed requests with configurable backoff.
-//
-// Built-in exponential backoff with jitter (full jitter strategy
-// per AWS Architecture Blog). Optionally composes with
-// KaririCode\AsyncHelper\BackoffStrategy via Integration bridge.
-//
-// Idempotent methods (GET, HEAD, PUT, DELETE, OPTIONS) retry on
-// any 5xx. Non-idempotent (POST) only retry on 502, 503, 504.
-// ──────────────────────────────────────────────────────────────────
+// ── Interceptor: RetryInterceptor ────────────────────────────────────
+// Repeats failed calls that are safe to repeat, with backoff.
+// ─────────────────────────────────────────────────────────────────────
 
-final class RetryInterceptor implements Interceptor
+/**
+ * Repeats a failed call, up to `maxAttempts` calls in all, waiting the
+ * Backoff delay (or the response's Retry-After, capped at the backoff's
+ * maximum) between attempts. What is repeated:
+ *
+ *   - 429 and 503 responses, for any request: the server says it did not
+ *     process it (RFC 9110 §15.6.4, RFC 6585 §4);
+ *   - 500, 502 and 504 responses, and connection failures and timeouts
+ *     (TransportException), only for requests that are safe to repeat:
+ *     an idempotent method (GET, HEAD, PUT, DELETE, OPTIONS, TRACE,
+ *     QUERY; RFC 9110 §9.2.2) or an Idempotency-Key header. The server
+ *     may have processed a POST that timed out, so repeating it could
+ *     charge a card twice.
+ *
+ * Anything else is returned or rethrown at once. The final response
+ * carries the number of attempts in its `attempts` metadata.
+ *
+ * Preconditions: maxAttempts ≥ 1.
+ *
+ * Thread-safety: no state of its own.
+ *
+ * Side effects: blocks the worker while waiting between attempts.
+ *
+ * Example:
+ *
+ *     $retry = new RetryInterceptor(maxAttempts: 4, backoff: new Backoff(baseDelayMs: 100, maxDelayMs: 2_000));
+ *
+ * References: ADR-009; RFC 9110 §9.2.2 (idempotent methods), §10.2.3
+ * (Retry-After); draft-ietf-httpapi-idempotency-key-header; Brooker,
+ * "Exponential Backoff And Jitter" (2015).
+ *
+ * @see https://www.rfc-editor.org/rfc/rfc9110#section-9.2.2
+ */
+final readonly class RetryInterceptor implements Interceptor
 {
-    private const IDEMPOTENT_METHODS = ['GET', 'HEAD', 'PUT', 'DELETE', 'OPTIONS', 'QUERY'];
+    /** Methods whose repetition has the same effect as one request (RFC 9110 §9.2.2). */
+    private const array IDEMPOTENT_METHODS = ['GET', 'HEAD', 'PUT', 'DELETE', 'OPTIONS', 'TRACE', 'QUERY'];
 
-    private const ALWAYS_RETRY_CODES = [502, 503, 504, 429];
+    /** Statuses that say the request was not processed: repeated for any request. */
+    private const array ALWAYS_RETRYABLE_STATUSES = [429, 503];
 
-    private const IDEMPOTENT_RETRY_CODES = [500, 507, 510];
+    /** Statuses after which the request may have been processed: repeated only when that is safe. */
+    private const array REPEATABLE_RETRYABLE_STATUSES = [500, 502, 504];
+
+    /** Transport failures repeated when the request is safe to repeat. */
+    private const array RETRYABLE_FAILURES = [ScCode::ConnectionFailed, ScCode::Timeout];
 
     /**
-     * @param callable(int): void|null $sleepFn For testing — defaults to usleep()
+     * @param (\Closure(int): void)|null $sleep waits the given milliseconds; usleep() when null
+     *
+     * @throws ConfigurationException When maxAttempts is below 1
      */
     public function __construct(
-        private readonly int $maxAttempts = 3,
-        private readonly int $baseDelayMs = 200,
-        private readonly float $multiplier = 2.0,
-        private readonly int $maxDelayMs = 10_000,
-        private readonly float $jitter = 0.5,
-        private readonly ?\Closure $sleepFn = null,
+        private int $maxAttempts = 3,
+        private Backoff $backoff = new Backoff(),
+        private ?\Closure $sleep = null,
     ) {
+        if ($maxAttempts < 1) {
+            throw ConfigurationException::invalidConfiguration('RetryInterceptor', 'the number of attempts must be at least 1');
+        }
     }
 
+    #[\Override]
     public function intercept(ServiceRequest $request, callable $next): ServiceResponse
     {
-        $lastResponse = null;
-        $lastException = null;
+        for ($attempt = 1; ; ++$attempt) {
+            $response = $this->send(request: $request, next: $next, attempt: $attempt);
 
-        for ($attempt = 1; $attempt <= $this->maxAttempts; $attempt++) {
-            try {
-                $response = $next($request);
-
-                if (!$this->shouldRetry($request, $response, $attempt)) {
-                    return $response;
-                }
-
-                $lastResponse = $response;
-            } catch (\Throwable $e) {
-                $lastException = $e;
-
-                if ($attempt === $this->maxAttempts) {
-                    throw $e;
-                }
-
-                // Only retry on transient errors (connection, timeout, transport).
-                // Non-transient errors (serialization, config) must not be retried.
-                if (!$this->isTransientException($e)) {
-                    throw $e;
-                }
+            if ($response === null) {
+                continue;
             }
 
-            if ($attempt < $this->maxAttempts) {
-                $this->delay($attempt);
+            if ($attempt >= $this->maxAttempts || !$this->retryable(request: $request, response: $response)) {
+                return $response->withMetadata(['attempts' => $attempt]);
             }
-        }
 
-        if ($lastResponse !== null) {
-            return $lastResponse;
+            $this->wait($this->delayAfter(response: $response, attempt: $attempt));
         }
-
-        throw $lastException ?? ServiceClientException::exhaustedRetries(
-            $request->service,
-            $this->maxAttempts,
-        );
     }
 
-    // ── Named Constructors ────────────────────────────────────────
+    // ── Named Constructors ───────────────────────────────────────────────
 
     public static function conservative(): self
     {
-        return new self(maxAttempts: 3, baseDelayMs: 500, multiplier: 2.0);
+        return new self(maxAttempts: 3, backoff: new Backoff(baseDelayMs: 500));
     }
 
     public static function aggressive(): self
     {
-        return new self(maxAttempts: 5, baseDelayMs: 100, multiplier: 1.5);
+        return new self(maxAttempts: 5, backoff: new Backoff(baseDelayMs: 100, multiplier: 1.5));
     }
 
-    // ── Internal ──────────────────────────────────────────────────
+    // ── Internal ─────────────────────────────────────────────────────────
 
-    private function shouldRetry(ServiceRequest $request, ServiceResponse $response, int $attempt): bool
+    /**
+     * One attempt: the response, or null after a transport failure that
+     * will be repeated, once its wait is over.
+     *
+     * @param callable(ServiceRequest): ServiceResponse $next
+     *
+     * @throws TransportException When the failure is not repeated
+     */
+    private function send(ServiceRequest $request, callable $next, int $attempt): ?ServiceResponse
     {
-        if ($attempt >= $this->maxAttempts) {
-            return false;
+        try {
+            return $next($request);
+        } catch (TransportException $exception) {
+            if ($attempt >= $this->maxAttempts || !$this->repeatable($request) || !in_array(needle: $exception->errorCode, haystack: self::RETRYABLE_FAILURES, strict: true)) {
+                throw $exception;
+            }
+
+            $this->wait($this->backoff->delayMilliseconds($attempt));
+
+            return null;
         }
-
-        $code = $response->statusCode;
-
-        if (in_array($code, self::ALWAYS_RETRY_CODES, true)) {
-            return true;
-        }
-
-        $isIdempotent = in_array(strtoupper($request->method), self::IDEMPOTENT_METHODS, true);
-
-        if ($isIdempotent && in_array($code, self::IDEMPOTENT_RETRY_CODES, true)) {
-            return true;
-        }
-
-        return false;
     }
 
-    private function isTransientException(\Throwable $e): bool
+    /** Whether sending the request twice has the effect of sending it once. */
+    private function repeatable(ServiceRequest $request): bool
     {
-        // ServiceClientException with transient error codes
-        if ($e instanceof ServiceClientException) {
-            return in_array($e->getCode(), [6010, 6011, 6020, 6040, 6050], true);
-        }
-
-        // RuntimeException subclasses are generally transient
-        return $e instanceof \RuntimeException;
+        return in_array(needle: strtoupper($request->method), haystack: self::IDEMPOTENT_METHODS, strict: true)
+            || $request->header('Idempotency-Key') !== null;
     }
 
-    private function delay(int $attempt): void
+    private function retryable(ServiceRequest $request, ServiceResponse $response): bool
     {
-        $delay = (int) ($this->baseDelayMs * ($this->multiplier ** ($attempt - 1)));
-        $delay = min($delay, $this->maxDelayMs);
+        return in_array(needle: $response->statusCode, haystack: self::ALWAYS_RETRYABLE_STATUSES, strict: true)
+            || ($this->repeatable($request) && in_array(needle: $response->statusCode, haystack: self::REPEATABLE_RETRYABLE_STATUSES, strict: true));
+    }
 
-        // Full jitter: uniform random in [0, delay]
-        $jitteredDelay = (int) ($delay * (1 - $this->jitter + ($this->jitter * 2 * (random_int(0, 1000) / 1000))));
-        $jitteredDelay = max(0, $jitteredDelay);
+    /** The server's Retry-After, capped at the backoff's maximum, or the backoff delay. */
+    private function delayAfter(ServiceResponse $response, int $attempt): int
+    {
+        $retryAfter = $this->retryAfterMilliseconds($response->header('Retry-After') ?? '');
 
-        if ($this->sleepFn !== null) {
-            ($this->sleepFn)($jitteredDelay);
-        } else {
-            usleep($jitteredDelay * 1000);
+        return $retryAfter === null ? $this->backoff->delayMilliseconds($attempt) : min($retryAfter, $this->backoff->maxDelayMs);
+    }
+
+    /** Retry-After as delay-seconds or an HTTP-date (RFC 9110 §10.2.3); null when absent or invalid. */
+    private function retryAfterMilliseconds(string $value): ?int
+    {
+        if (preg_match('/\A\d{1,9}\z/', $value) === 1) {
+            return (int) $value * 1000;
         }
+
+        $date = \DateTimeImmutable::createFromFormat(format: DATE_RFC7231, datetime: $value, timezone: new \DateTimeZone('UTC'));
+
+        return $date === false ? null : max(0, ($date->getTimestamp() - time()) * 1000);
+    }
+
+    private function wait(int $milliseconds): void
+    {
+        if ($milliseconds <= 0) {
+            return;
+        }
+
+        if ($this->sleep !== null) {
+            ($this->sleep)($milliseconds);
+
+            return;
+        }
+
+        usleep($milliseconds * 1000);
     }
 }

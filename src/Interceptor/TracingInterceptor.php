@@ -8,63 +8,64 @@ use KaririCode\ServiceClient\Contract\Interceptor;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
-// ── Interceptor ──────────────────────────────────────────────────────
-// Injects W3C Trace Context headers (traceparent, tracestate)
-// into outbound requests for distributed tracing propagation.
-//
-// Built-in generates a random trace ID if none exists.
-// For production, use Integration\ObservabilityBridge which
-// reads from KaririCode\Observability's active span.
-// ──────────────────────────────────────────────────────────────────
+// ── Interceptor: TracingInterceptor ──────────────────────────────────
+// Propagates W3C Trace Context with a traceparent header.
+// ─────────────────────────────────────────────────────────────────────
 
-final class TracingInterceptor implements Interceptor
+/**
+ * Propagates W3C Trace Context: each request gets a `traceparent` header
+ * (version 00, the trace ID, a new span ID, the sampled flag) and the
+ * `_trace_id` and `_span_id` metadata; the response gets the trace ID in
+ * its `trace_id` metadata, which ServiceClient reports in CallResult. The
+ * trace ID comes from the provider (the active span of the application's
+ * tracer); a provider that returns none, or an invalid one (not 32
+ * lower-case hex digits, or all zeros), starts a new trace, as the
+ * specification requires. The package does not propagate `tracestate`.
+ *
+ * Preconditions: none.
+ *
+ * Thread-safety: no state of its own.
+ *
+ * Side effects: draws random span and trace IDs from random_bytes().
+ *
+ * Example:
+ *
+ *     $tracing = new TracingInterceptor(static fn(): ?string => $tracer->activeSpan()?->traceId());
+ *
+ * References: ADR-007; W3C Trace Context Level 1 §3.2 (traceparent).
+ *
+ * @see https://www.w3.org/TR/trace-context/#traceparent-header
+ */
+final readonly class TracingInterceptor implements Interceptor
 {
-    /**
-     * @param callable(): string|null $traceIdProvider
-     *   Returns current trace ID. Null = generate random.
-     */
-    public function __construct(
-        private readonly ?\Closure $traceIdProvider = null,
-    ) {
-    }
+    /** A trace ID: 32 lower-case hex digits, not all zeros. */
+    private const string TRACE_ID = '/\A(?!0{32})[0-9a-f]{32}\z/';
 
+    /** @param (\Closure(): mixed)|null $traceIdProvider returns the current trace ID, or null */
+    public function __construct(private ?\Closure $traceIdProvider = null) {}
+
+    #[\Override]
     public function intercept(ServiceRequest $request, callable $next): ServiceResponse
     {
-        $traceId = $this->traceIdProvider !== null
-            ? ($this->traceIdProvider)()
-            : $this->generateTraceId();
+        $traceId = $this->traceId();
+        $spanId = bin2hex(random_bytes(8));
+        $traced = $request
+            ->withHeaders(['traceparent' => "00-{$traceId}-{$spanId}-01"])
+            ->withMetadata(['_trace_id' => $traceId, '_span_id' => $spanId]);
 
-        $spanId = $this->generateSpanId();
-
-        // W3C Trace Context: version-traceId-spanId-flags
-        $traceparent = "00-{$traceId}-{$spanId}-01";
-
-        $enriched = $request->withHeaders([
-            'traceparent' => $traceparent,
-        ])->withMetadata([
-            '_trace_id' => $traceId,
-            '_span_id' => $spanId,
-        ]);
-
-        return $next($enriched);
+        return $next($traced)->withMetadata(['trace_id' => $traceId]);
     }
-
-    // ── Named Constructors ────────────────────────────────────────
 
     public static function w3c(): self
     {
         return new self();
     }
 
-    // ── Internal ──────────────────────────────────────────────────
-
-    private function generateTraceId(): string
+    private function traceId(): string
     {
-        return bin2hex(random_bytes(16));
-    }
+        /** @var mixed $provided checked below */
+        $provided = $this->traceIdProvider === null ? null : ($this->traceIdProvider)();
 
-    private function generateSpanId(): string
-    {
-        return bin2hex(random_bytes(8));
+        return is_string($provided) && preg_match(self::TRACE_ID, $provided) === 1 ? $provided : bin2hex(random_bytes(16));
     }
 }

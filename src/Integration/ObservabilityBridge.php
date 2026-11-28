@@ -8,72 +8,77 @@ use KaririCode\ServiceClient\Contract\Interceptor;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
-// ── Integration ──────────────────────────────────────────────────────
-// Delegates tracing and metrics to KaririCode\Observability.
-// Duck-typed: accepts span creator and metric recorder callables.
-//
-// Dual-mode:
-//   Standalone: generates W3C traceparent + logs duration
-//   Ecosystem:  creates spans via Observability's Tracer
-// ──────────────────────────────────────────────────────────────────
+// ── Integration: ObservabilityBridge ─────────────────────────────────
+// Reports spans and metrics of calls through callbacks.
+// ─────────────────────────────────────────────────────────────────────
 
-final class ObservabilityBridge implements Interceptor
+/**
+ * Reports each call to the application's tracer and metrics through two
+ * callbacks, since kariricode/contract defines no tracer or metrics
+ * interface: a span named `service_client.<service>.<method>` with the
+ * service, method, protocol, status (or error) and duration, and the
+ * metrics `service_client_duration_ms` (labelled by service and status)
+ * or `service_client_errors_total` (labelled by service).
+ *
+ * Preconditions: none; a missing callback is skipped.
+ *
+ * Thread-safety: no state of its own.
+ *
+ * Side effects: calls the callbacks once per call.
+ *
+ * Example:
+ *
+ *     $observability = new ObservabilityBridge(
+ *         spanFactory: static fn(string $name, array $attributes) => $tracer->record($name, $attributes),
+ *         metricRecorder: static fn(string $name, float $value, array $labels) => $metrics->observe($name, $value, $labels),
+ *     );
+ *
+ * References: ADR-003, ADR-007; OpenTelemetry semantic conventions for
+ * RPC spans.
+ *
+ * @see https://opentelemetry.io/docs/specs/semconv/rpc/
+ */
+final readonly class ObservabilityBridge implements Interceptor
 {
     /**
-     * @param callable(string, array<string, mixed>): void|null $spanFactory
-     *   fn(operationName, attributes) — creates and finishes a span
-     * @param callable(string, float, array<string, string>): void|null $metricRecorder
-     *   fn(metricName, value, labels) — records a metric
+     * @param (\Closure(string, array<string, mixed>): void)|null         $spanFactory    records a finished span
+     * @param (\Closure(string, float, array<string, string>): void)|null $metricRecorder records a metric
      */
     public function __construct(
-        private readonly ?\Closure $spanFactory = null,
-        private readonly ?\Closure $metricRecorder = null,
-    ) {
-    }
+        private ?\Closure $spanFactory = null,
+        private ?\Closure $metricRecorder = null,
+    ) {}
 
+    #[\Override]
     public function intercept(ServiceRequest $request, callable $next): ServiceResponse
     {
-        $operationName = 'service_client.' . $request->service . '.' . $request->method;
+        $name = 'service_client.' . $request->service . '.' . $request->method;
         $start = hrtime(true);
 
         try {
             $response = $next($request);
+        } catch (\Throwable $exception) {
+            $this->span($name, ['service' => $request->service, 'error' => $exception->getMessage(), 'duration_ms' => $this->elapsed($start)]);
+            $this->metric(name: 'service_client_errors_total', value: 1.0, labels: ['service' => $request->service]);
 
-            $durationMs = (hrtime(true) - $start) / 1_000_000;
-
-            $this->recordSpan($operationName, [
-                'service' => $request->service,
-                'method' => $request->method,
-                'protocol' => $request->protocol->name,
-                'status' => $response->statusCode,
-                'duration_ms' => $durationMs,
-            ]);
-
-            $this->recordMetric('service_client_duration_ms', $durationMs, [
-                'service' => $request->service,
-                'status' => (string) $response->statusCode,
-            ]);
-
-            return $response;
-        } catch (\Throwable $e) {
-            $durationMs = (hrtime(true) - $start) / 1_000_000;
-
-            $this->recordSpan($operationName, [
-                'service' => $request->service,
-                'error' => $e->getMessage(),
-                'duration_ms' => $durationMs,
-            ]);
-
-            $this->recordMetric('service_client_errors_total', 1.0, [
-                'service' => $request->service,
-            ]);
-
-            throw $e;
+            throw $exception;
         }
+
+        $duration = $this->elapsed($start);
+        $this->span($name, [
+            'service' => $request->service,
+            'method' => $request->method,
+            'protocol' => $request->protocol->name,
+            'status' => $response->statusCode,
+            'duration_ms' => $duration,
+        ]);
+        $this->metric(name: 'service_client_duration_ms', value: $duration, labels: ['service' => $request->service, 'status' => (string) $response->statusCode]);
+
+        return $response;
     }
 
     /** @param array<string, mixed> $attributes */
-    private function recordSpan(string $name, array $attributes): void
+    private function span(string $name, array $attributes): void
     {
         if ($this->spanFactory !== null) {
             ($this->spanFactory)($name, $attributes);
@@ -81,10 +86,15 @@ final class ObservabilityBridge implements Interceptor
     }
 
     /** @param array<string, string> $labels */
-    private function recordMetric(string $name, float $value, array $labels): void
+    private function metric(string $name, float $value, array $labels): void
     {
         if ($this->metricRecorder !== null) {
             ($this->metricRecorder)($name, $value, $labels);
         }
+    }
+
+    private function elapsed(int $start): float
+    {
+        return (hrtime(true) - $start) / 1_000_000;
     }
 }

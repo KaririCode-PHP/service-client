@@ -1,0 +1,99 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\ServiceClient\Tests\Unit\ValueObject;
+
+use KaririCode\ServiceClient\Exception\ConfigurationException;
+use KaririCode\ServiceClient\ValueObject\Backoff;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class BackoffTest extends TestCase
+{
+    public function testWithoutJitterTheDelaysGrowByTheMultiplierUpToTheCap(): void
+    {
+        $backoff = new Backoff(baseDelayMs: 100, multiplier: 2.0, maxDelayMs: 1_000, jitter: 0.0);
+
+        self::assertSame([100, 100, 200, 400, 800, 1_000, 1_000], array_map($backoff->delayMilliseconds(...), [0, 1, 2, 3, 4, 5, 6]));
+    }
+
+    public function testAFractionalMultiplier(): void
+    {
+        $backoff = new Backoff(baseDelayMs: 100, multiplier: 1.5, maxDelayMs: 10_000, jitter: 0.0);
+
+        self::assertSame([100, 150, 225, 337], array_map($backoff->delayMilliseconds(...), [1, 2, 3, 4]));
+    }
+
+    public function testAHugeAttemptNumberStaysAtTheCap(): void
+    {
+        self::assertSame(5_000, new Backoff(baseDelayMs: 100, maxDelayMs: 5_000, jitter: 0.0)->delayMilliseconds(10_000));
+    }
+
+    public function testJitterSubtractsUpToItsShareAndNeverExceedsTheCap(): void
+    {
+        $half = new Backoff(baseDelayMs: 1_000, multiplier: 1.0, maxDelayMs: 1_000, jitter: 0.5);
+        $full = new Backoff(baseDelayMs: 1_000, multiplier: 1.0, maxDelayMs: 1_000, jitter: 1.0);
+        $halfDelays = [];
+        $fullDelays = [];
+
+        for ($i = 0; $i < 300; ++$i) {
+            $halfDelays[] = $half->delayMilliseconds(1);
+            $fullDelays[] = $full->delayMilliseconds(1);
+        }
+
+        self::assertNotEmpty($halfDelays);
+        self::assertNotEmpty($fullDelays);
+        self::assertGreaterThanOrEqual(500, min($halfDelays));
+        self::assertLessThanOrEqual(1_000, max($halfDelays));
+        self::assertGreaterThanOrEqual(0, min($fullDelays));
+        self::assertLessThanOrEqual(1_000, max($fullDelays));
+        self::assertGreaterThan(1, count(array_unique($fullDelays)), 'the delays are random');
+        self::assertLessThan(500, min($fullDelays), 'full jitter reaches the lower half');
+    }
+
+    public function testAZeroDelayStaysZero(): void
+    {
+        self::assertSame(0, new Backoff(baseDelayMs: 0, jitter: 1.0)->delayMilliseconds(3));
+    }
+
+    public function testDefaults(): void
+    {
+        $backoff = new Backoff();
+
+        self::assertSame(200, $backoff->baseDelayMs);
+        self::assertSame(2.0, $backoff->multiplier);
+        self::assertSame(10_000, $backoff->maxDelayMs);
+        self::assertSame(0.5, $backoff->jitter);
+    }
+
+    /** @return iterable<string, array{int, float, int, float, string}> */
+    public static function invalidSettings(): iterable
+    {
+        yield 'negative base delay' => [-1, 2.0, 100, 0.5, 'the base delay must not be negative'];
+        yield 'multiplier below 1' => [100, 0.99, 1_000, 0.5, 'the multiplier must be at least 1'];
+        yield 'cap below the base' => [100, 2.0, 99, 0.5, 'the maximum delay must not be below the base delay'];
+        yield 'negative jitter' => [100, 2.0, 1_000, -0.01, 'the jitter must be between 0 and 1'];
+        yield 'jitter above 1' => [100, 2.0, 1_000, 1.01, 'the jitter must be between 0 and 1'];
+    }
+
+    #[DataProvider('invalidSettings')]
+    public function testRejectsSettingsOutOfRange(int $base, float $multiplier, int $max, float $jitter, string $reason): void
+    {
+        try {
+            new Backoff(baseDelayMs: $base, multiplier: $multiplier, maxDelayMs: $max, jitter: $jitter);
+            self::fail('the settings must be rejected');
+        } catch (ConfigurationException $exception) {
+            self::assertSame(6490, $exception->getCode());
+            self::assertStringContainsString("Invalid Backoff configuration: {$reason}.", $exception->getMessage());
+        }
+    }
+
+    public function testTheBoundariesAreAccepted(): void
+    {
+        $backoff = new Backoff(baseDelayMs: 0, multiplier: 1.0, maxDelayMs: 0, jitter: 1.0);
+
+        self::assertSame(0, $backoff->delayMilliseconds(1));
+        self::assertSame(100, new Backoff(baseDelayMs: 100, maxDelayMs: 100, jitter: 0.0)->delayMilliseconds(5));
+    }
+}

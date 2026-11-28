@@ -6,42 +6,61 @@ namespace KaririCode\ServiceClient\Transport;
 
 use KaririCode\ServiceClient\Contract\BidirectionalTransport;
 use KaririCode\ServiceClient\Contract\Channel;
-use KaririCode\ServiceClient\Exception\ServiceClientException;
+use KaririCode\ServiceClient\Enum\Protocol;
+use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 
-// ── Transport ────────────────────────────────────────────────────────
-// WebSocket bidirectional transport.
-// Uses PHP streams for the handshake and frame I/O.
-//
-// For production, inject a WebSocket connection from
-// KaririCode\WebSocket or a Ratchet/Amp adapter.
-// ──────────────────────────────────────────────────────────────────
+// ── Transport: WebSocketTransport ────────────────────────────────────
+// Opens WebSocket channels through an injected factory.
+// ─────────────────────────────────────────────────────────────────────
 
-final class WebSocketTransport implements BidirectionalTransport
+/**
+ * Opens WebSocket channels through a factory the application supplies (a
+ * Ratchet, Amp or Swoole client wrapped as a Channel): the package ships
+ * no WebSocket handshake or framing of its own. The factory receives the
+ * request, whose `_endpoint` metadata is the ws:// or wss:// base URI and
+ * whose `path` metadata is the resource.
+ *
+ * Preconditions: a factory is given and returns a Channel.
+ *
+ * Thread-safety: no state of its own.
+ *
+ * Side effects: whatever the factory does (opens a connection).
+ *
+ * Example:
+ *
+ *     $ws = new WebSocketTransport(static fn(ServiceRequest $request): Channel
+ *         => new AmpChannel($request->metadata['_endpoint'] . $request->metadata['path'], $request->headers));
+ *
+ * References: ADR-002; RFC 6455.
+ *
+ * @see https://www.rfc-editor.org/rfc/rfc6455
+ */
+final readonly class WebSocketTransport implements BidirectionalTransport
 {
-    /**
-     * @param callable(ServiceRequest): Channel|null $channelFactory
-     *   Allows injecting a real WebSocket implementation.
-     */
-    public function __construct(
-        private readonly ?\Closure $channelFactory = null,
-    ) {
-    }
+    /** @param (\Closure(ServiceRequest): mixed)|null $channelFactory */
+    public function __construct(private ?\Closure $channelFactory = null) {}
 
+    #[\Override]
     public function connect(ServiceRequest $request): Channel
     {
-        if ($this->channelFactory !== null) {
-            return ($this->channelFactory)($request);
+        if ($this->channelFactory === null) {
+            throw TransportException::transportError($request->service, 'no WebSocket channel factory is configured');
         }
 
-        throw ServiceClientException::transportError(
-            $request->service,
-            'WebSocket channel factory not configured. Inject via constructor or use KaririCode\\WebSocket bridge.',
-        );
+        /** @var mixed $channel checked below */
+        $channel = ($this->channelFactory)($request);
+
+        if (!$channel instanceof Channel) {
+            throw TransportException::transportError($request->service, 'the WebSocket channel factory did not return a Channel');
+        }
+
+        return $channel;
     }
 
-    public function supports(string $protocol): bool
+    #[\Override]
+    public function supports(Protocol $protocol): bool
     {
-        return $protocol === 'WebSocket';
+        return $protocol === Protocol::WebSocket;
     }
 }

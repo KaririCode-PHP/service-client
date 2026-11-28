@@ -5,27 +5,47 @@ declare(strict_types=1);
 namespace KaririCode\ServiceClient\Interceptor;
 
 use KaririCode\ServiceClient\Contract\Interceptor;
+use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
-// ── Interceptor ──────────────────────────────────────────────────────
-// Ensures every request has a timeout set.
-// Applies a default timeout if the request doesn't specify one.
-// ──────────────────────────────────────────────────────────────────
+// ── Interceptor: TimeoutInterceptor ──────────────────────────────────
+// Gives requests without a timeout a default one.
+// ─────────────────────────────────────────────────────────────────────
 
-final class TimeoutInterceptor implements Interceptor
+/**
+ * Gives a request without a timeout the default one; a request's own
+ * timeout wins. The transports apply it as the read timeout of the
+ * connection (HttpTransport, SseTransport), which bounds each wait for
+ * data rather than the whole call.
+ *
+ * Preconditions: the default is greater than zero.
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $pipeline = new InterceptorPipeline()->addInterceptor(new TimeoutInterceptor(5.0));
+ *
+ * References: ADR-001; Nygard, Release It! (2nd ed.), ch. 5 "Timeouts".
+ *
+ * @see https://www.php.net/manual/en/context.http.php#context.http.timeout
+ */
+final readonly class TimeoutInterceptor implements Interceptor
 {
-    public function __construct(
-        private readonly float $defaultTimeoutSeconds = 30.0,
-    ) {
+    /** @throws ConfigurationException When the default is not greater than zero */
+    public function __construct(private float $defaultTimeoutSeconds = 30.0)
+    {
+        if ($defaultTimeoutSeconds <= 0.0) {
+            throw ConfigurationException::invalidConfiguration('TimeoutInterceptor', 'the default timeout must be greater than zero');
+        }
     }
 
+    #[\Override]
     public function intercept(ServiceRequest $request, callable $next): ServiceResponse
     {
-        if ($request->timeoutSeconds === null) {
-            $request = $request->withTimeout($this->defaultTimeoutSeconds);
-        }
-
-        return $next($request);
+        return $next($request->timeoutSeconds === null ? $request->withTimeout($this->defaultTimeoutSeconds) : $request);
     }
 }

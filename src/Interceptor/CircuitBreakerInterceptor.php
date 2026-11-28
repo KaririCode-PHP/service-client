@@ -5,100 +5,138 @@ declare(strict_types=1);
 namespace KaririCode\ServiceClient\Interceptor;
 
 use KaririCode\ServiceClient\Contract\Interceptor;
+use KaririCode\ServiceClient\Exception\CircuitOpenException;
+use KaririCode\ServiceClient\Exception\ConfigurationException;
+use KaririCode\ServiceClient\Exception\ResponseException;
 use KaririCode\ServiceClient\Exception\ServiceClientException;
+use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
-// ── Interceptor ──────────────────────────────────────────────────────
-// Lightweight circuit breaker: CLOSED → OPEN → HALF_OPEN.
-// Tracks failures per service name.
-//
-// Built-in for zero-dependency usage. For production, use
-// Integration\CircuitBreakerBridge → KaririCode\CircuitBreaker.
-// ──────────────────────────────────────────────────────────────────
+// ── Interceptor: CircuitBreakerInterceptor ───────────────────────────
+// A per-service circuit breaker in process memory.
+// ─────────────────────────────────────────────────────────────────────
 
+/**
+ * A circuit breaker per service name, kept in process memory: closed, it
+ * counts consecutive failures; at the threshold it opens and rejects
+ * calls with CircuitOpenException (with the seconds left) for the open
+ * duration; then it lets one trial call through (half-open), which closes
+ * the circuit on success and reopens it on failure. A failure is a 5xx
+ * response, a TransportException, a ResponseException or an exception
+ * from outside the package; a rejected request or a configuration error
+ * is the caller's fault and does not count. Time comes from the monotonic
+ * clock. For state shared between workers, use CircuitBreakerBridge.
+ *
+ * Preconditions: failureThreshold ≥ 1 and openDurationSeconds > 0.
+ *
+ * Thread-safety: state lives in the instance; it is not shared between
+ * processes, and on PHP-FPM it starts closed on every request.
+ *
+ * Side effects: none beyond its state.
+ *
+ * Example:
+ *
+ *     $breaker = new CircuitBreakerInterceptor(failureThreshold: 5, openDurationSeconds: 30.0);
+ *
+ * References: ADR-007; Nygard, Release It! (2nd ed.), ch. 5 "Circuit
+ * Breaker"; Fowler, "CircuitBreaker" (2014).
+ *
+ * @see https://martinfowler.com/bliki/CircuitBreaker.html
+ */
 final class CircuitBreakerInterceptor implements Interceptor
 {
-    /** @var array<string, int> */
-    private array $failureCount = [];
+    /** @var array<string, int> consecutive failures per service */
+    private array $failures = [];
 
-    /** @var array<string, float> */
+    /** @var array<string, float> when each open circuit may admit a trial, in clock seconds */
     private array $openUntil = [];
 
-    /** @var array<string, bool> Track HALF_OPEN state per service */
-    private array $halfOpen = [];
+    /** @var \Closure(): float */
+    private readonly \Closure $clock;
 
+    /**
+     * @param (\Closure(): float)|null $clock seconds on a monotonic clock; hrtime() when null
+     *
+     * @throws ConfigurationException When the threshold or the open duration is out of range
+     */
     public function __construct(
         private readonly int $failureThreshold = 5,
         private readonly float $openDurationSeconds = 30.0,
+        ?\Closure $clock = null,
     ) {
+        if ($failureThreshold < 1 || $openDurationSeconds <= 0.0) {
+            throw ConfigurationException::invalidConfiguration('CircuitBreakerInterceptor', 'the failure threshold must be at least 1 and the open duration greater than zero');
+        }
+
+        $this->clock = $clock ?? static fn(): float => (float) hrtime(true) / 1e9;
     }
 
+    #[\Override]
     public function intercept(ServiceRequest $request, callable $next): ServiceResponse
     {
         $service = $request->service;
-
-        if ($this->isOpen($service)) {
-            throw ServiceClientException::circuitOpen($service);
-        }
+        $this->admit($service);
 
         try {
             $response = $next($request);
-
-            if ($response->isServerError()) {
+        } catch (\Throwable $exception) {
+            if ($this->countsAsFailure($exception)) {
                 $this->recordFailure($service);
-            } else {
-                $this->recordSuccess($service);
             }
 
-            return $response;
-        } catch (\Throwable $e) {
-            $this->recordFailure($service);
-
-            throw $e;
+            throw $exception;
         }
+
+        if ($response->isServerError()) {
+            $this->recordFailure($service);
+        } else {
+            $this->recordSuccess($service);
+        }
+
+        return $response;
     }
 
-    // ── State Management ──────────────────────────────────────────
-
-    private function isOpen(string $service): bool
+    /**
+     * Rejects the call while the circuit is open; once the open duration
+     * is over, admits it as the half-open trial: one more failure reopens.
+     *
+     * @throws CircuitOpenException When the circuit is open
+     */
+    private function admit(string $service): void
     {
         if (!isset($this->openUntil[$service])) {
-            return false;
+            return;
         }
 
-        if (microtime(true) >= $this->openUntil[$service]) {
-            // Transition to HALF_OPEN: reset counter, allow one probe
-            unset($this->openUntil[$service]);
-            $this->failureCount[$service] = 0;
-            $this->halfOpen[$service] = true;
+        $remaining = $this->openUntil[$service] - ($this->clock)();
 
-            return false;
+        if ($remaining > 0.0) {
+            throw CircuitOpenException::circuitOpen($service, max(1, (int) ceil($remaining)));
         }
 
-        return true;
+        unset($this->openUntil[$service]);
+        $this->failures[$service] = $this->failureThreshold - 1;
+    }
+
+    private function countsAsFailure(\Throwable $exception): bool
+    {
+        return !$exception instanceof ServiceClientException
+            || $exception instanceof TransportException
+            || $exception instanceof ResponseException;
     }
 
     private function recordFailure(string $service): void
     {
-        $this->failureCount[$service] = ($this->failureCount[$service] ?? 0) + 1;
+        $this->failures[$service] = ($this->failures[$service] ?? 0) + 1;
 
-        // In HALF_OPEN: single failure immediately re-opens
-        if (isset($this->halfOpen[$service])) {
-            unset($this->halfOpen[$service]);
-            $this->openUntil[$service] = microtime(true) + $this->openDurationSeconds;
-
-            return;
-        }
-
-        if ($this->failureCount[$service] >= $this->failureThreshold) {
-            $this->openUntil[$service] = microtime(true) + $this->openDurationSeconds;
+        if ($this->failures[$service] >= $this->failureThreshold) {
+            $this->openUntil[$service] = ($this->clock)() + $this->openDurationSeconds;
         }
     }
 
     private function recordSuccess(string $service): void
     {
-        $this->failureCount[$service] = 0;
-        unset($this->openUntil[$service], $this->halfOpen[$service]);
+        unset($this->failures[$service]);
     }
 }

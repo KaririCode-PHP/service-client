@@ -5,92 +5,111 @@ declare(strict_types=1);
 namespace KaririCode\ServiceClient\Transport;
 
 use KaririCode\ServiceClient\Contract\StreamingTransport;
-use KaririCode\ServiceClient\Exception\ServiceClientException;
+use KaririCode\ServiceClient\Enum\Protocol;
+use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
-// ── Transport ────────────────────────────────────────────────────────
-// SSE (Server-Sent Events) streaming transport.
-// Consumes an EventSource stream and yields ServiceResponse items.
-// ──────────────────────────────────────────────────────────────────
+// ── Transport: SseTransport ──────────────────────────────────────────
+// Server-Sent Events: a GET whose events become responses.
+// ─────────────────────────────────────────────────────────────────────
 
-final class SseTransport implements StreamingTransport
+/**
+ * Opens a Server-Sent Events stream with a GET (Accept:
+ * text/event-stream) and yields each event as a response: the data as
+ * the body, the type and the last event ID in the `event_type` and
+ * `last_event_id` metadata. A status outside 2xx or a content type other
+ * than text/event-stream fails the stream, as the standard requires; the
+ * read timeout (the request's, or PHP's default_socket_timeout) bounds
+ * the silence between two lines. Nothing is sent until the caller
+ * iterates, and the connection closes when the iteration ends.
+ *
+ * Preconditions: the request went through ServiceClient, which adds the
+ * `_endpoint` metadata. To resume, set the Last-Event-ID header from the
+ * last event's `last_event_id`.
+ *
+ * Thread-safety: no state; each stream has its own connection.
+ *
+ * Side effects: network I/O while the generator is iterated.
+ *
+ * Example:
+ *
+ *     foreach ($client->stream(ServiceRequest::sse('prices', '/stream')) as $event) {
+ *         $board->update($event->metadata['event_type'], $event->body);
+ *     }
+ *
+ * References: ADR-008; WHATWG HTML §9.2 (server-sent events).
+ *
+ * @see https://html.spec.whatwg.org/multipage/server-sent-events.html
+ */
+final readonly class SseTransport implements StreamingTransport
 {
-    /** @return \Generator<int, ServiceResponse> */
+    public function __construct(
+        private HttpStream $http = new HttpStream(),
+        private SseParser $parser = new SseParser(),
+    ) {}
+
+    /** @throws TransportException When the stream is refused, times out or fails */
+    #[\Override]
     public function stream(ServiceRequest $request): \Generator
     {
-        $baseUri = $request->metadata['_endpoint'] ?? '';
-        $path = $request->metadata['path'] ?? '';
-        $url = rtrim($baseUri, '/') . '/' . ltrim($path, '/');
-
-        $headers = $request->headers;
-        $headers['Accept'] = 'text/event-stream';
-        $headers['Cache-Control'] = 'no-cache';
-
-        $headerLines = [];
-        foreach ($headers as $name => $value) {
-            $headerLines[] = "{$name}: {$value}";
-        }
-
-        $context = stream_context_create([
-            'http' => [
-                'method' => 'GET',
-                'header' => implode("\r\n", $headerLines),
-                'timeout' => $request->timeoutSeconds ?? 0,
-                'ignore_errors' => true,
-            ],
-        ]);
-
-        $stream = @fopen($url, 'r', false, $context);
-
-        if ($stream === false) {
-            throw ServiceClientException::connectionFailed(
-                $request->service,
-                error_get_last()['message'] ?? 'Failed to open SSE stream',
-            );
-        }
+        $outgoing = $request->withHeaders(['Accept' => 'text/event-stream', 'Cache-Control' => 'no-cache']);
+        [$stream, $status, $responseHeaders] = $this->http->open(request: $outgoing, method: 'GET', body: null, timeout: $request->timeoutSeconds);
 
         try {
-            $eventData = '';
-            $eventType = 'message';
+            if ($status < 200 || $status > 299) {
+                throw TransportException::streamRejected($request->service, $status);
+            }
 
-            while (!feof($stream)) {
-                $line = fgets($stream);
+            if (!str_starts_with($this->contentType($responseHeaders), 'text/event-stream')) {
+                throw TransportException::transportError($request->service, 'the response is not a text/event-stream');
+            }
 
-                if ($line === false) {
-                    break;
-                }
-
-                $line = rtrim($line, "\r\n");
-
-                if ($line === '') {
-                    // Empty line = event boundary
-                    if ($eventData !== '') {
-                        yield new ServiceResponse(
-                            statusCode: 200,
-                            body: $eventData,
-                            metadata: ['event_type' => $eventType],
-                        );
-                        $eventData = '';
-                        $eventType = 'message';
-                    }
-                    continue;
-                }
-
-                if (str_starts_with($line, 'data: ')) {
-                    $eventData .= ($eventData !== '' ? "\n" : '') . substr($line, 6);
-                } elseif (str_starts_with($line, 'event: ')) {
-                    $eventType = substr($line, 7);
-                }
-                // id: and retry: fields are silently consumed
+            foreach ($this->parser->events($this->lines($stream, $request)) as [$type, $data, $id]) {
+                yield new ServiceResponse(statusCode: $status, body: $data, metadata: ['event_type' => $type, 'last_event_id' => $id]);
             }
         } finally {
             fclose($stream);
         }
     }
 
-    public function supports(string $protocol): bool
+    #[\Override]
+    public function supports(Protocol $protocol): bool
     {
-        return $protocol === 'Sse';
+        return $protocol === Protocol::Sse;
+    }
+
+    /**
+     * The media type of the response, lower-cased; empty when absent.
+     *
+     * @param array<string, string> $headers
+     */
+    private function contentType(array $headers): string
+    {
+        foreach ($headers as $name => $value) {
+            if (strcasecmp(strval($name), 'Content-Type') === 0) {
+                return strtolower(trim($value));
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * @param resource $stream
+     *
+     * @return \Generator<int, string>
+     *
+     * @throws TransportException When a read times out
+     */
+    private function lines($stream, ServiceRequest $request): \Generator
+    {
+        while (($line = fgets($stream)) !== false) {
+            yield $line;
+        }
+
+        if (stream_get_meta_data($stream)['timed_out']) {
+            throw TransportException::timeout($request->service, $request->timeoutSeconds ?? (float) ini_get('default_socket_timeout'));
+        }
     }
 }

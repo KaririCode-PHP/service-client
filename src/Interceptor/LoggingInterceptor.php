@@ -8,53 +8,57 @@ use KaririCode\ServiceClient\Contract\Interceptor;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
-// ── Interceptor ──────────────────────────────────────────────────────
-// Logs outbound calls: service, method, status, duration.
-// Duck-typed: accepts any callable(string, array): void logger.
-// For KaririCode\Logging integration, use ObservabilityBridge.
-// ──────────────────────────────────────────────────────────────────
+// ── Interceptor: LoggingInterceptor ──────────────────────────────────
+// Logs each call: service, method, status, duration.
+// ─────────────────────────────────────────────────────────────────────
 
-final class LoggingInterceptor implements Interceptor
+/**
+ * Logs each call through a closure with the signature of PSR-3's info():
+ * a message and a context with the service, method, protocol, status (or
+ * the error message) and duration. Nothing that may carry a secret is
+ * logged: no headers, payloads, bodies or URLs, and the package's
+ * exception messages leave them out too.
+ *
+ * Preconditions: none.
+ *
+ * Thread-safety: no state of its own.
+ *
+ * Side effects: calls the logger once per call.
+ *
+ * Example:
+ *
+ *     $logging = new LoggingInterceptor($logger->info(...));
+ *
+ * References: ADR-001; PSR-3; OWASP ASVS 5.0 V16 (security logging).
+ *
+ * @see https://www.php-fig.org/psr/psr-3/
+ */
+final readonly class LoggingInterceptor implements Interceptor
 {
-    /**
-     * @param callable(string, array<string, mixed>): void $logger
-     *   Signature matches PSR-3 LoggerInterface::info()
-     */
-    public function __construct(
-        private readonly \Closure $logger,
-    ) {
-    }
+    /** @param \Closure(string, array<string, mixed>): void $logger */
+    public function __construct(private \Closure $logger) {}
 
+    #[\Override]
     public function intercept(ServiceRequest $request, callable $next): ServiceResponse
     {
         $start = hrtime(true);
+        $context = ['service' => $request->service, 'method' => $request->method, 'protocol' => $request->protocol->name];
 
         try {
             $response = $next($request);
+        } catch (\Throwable $exception) {
+            ($this->logger)('ServiceClient call failed', [...$context, 'error' => $exception->getMessage(), 'duration_ms' => $this->elapsed($start)]);
 
-            $durationMs = (hrtime(true) - $start) / 1_000_000;
-
-            ($this->logger)('ServiceClient call completed', [
-                'service' => $request->service,
-                'method' => $request->method,
-                'protocol' => $request->protocol->name,
-                'status' => $response->statusCode,
-                'duration_ms' => round($durationMs, 2),
-            ]);
-
-            return $response;
-        } catch (\Throwable $e) {
-            $durationMs = (hrtime(true) - $start) / 1_000_000;
-
-            ($this->logger)('ServiceClient call failed', [
-                'service' => $request->service,
-                'method' => $request->method,
-                'protocol' => $request->protocol->name,
-                'error' => $e->getMessage(),
-                'duration_ms' => round($durationMs, 2),
-            ]);
-
-            throw $e;
+            throw $exception;
         }
+
+        ($this->logger)('ServiceClient call completed', [...$context, 'status' => $response->statusCode, 'duration_ms' => $this->elapsed($start)]);
+
+        return $response;
+    }
+
+    private function elapsed(int $start): float
+    {
+        return round((hrtime(true) - $start) / 1_000_000, 2);
     }
 }

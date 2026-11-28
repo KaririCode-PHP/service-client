@@ -4,16 +4,38 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Contract;
 
+use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
 
-// ── Contract ─────────────────────────────────────────────────────────
-// Resolves a logical service name to a physical endpoint.
-// Enables service discovery, load balancing, and environment
-// switching without changing application code.
-// ──────────────────────────────────────────────────────────────────
+// ── Contract: ServiceResolver ────────────────────────────────────────
+// Resolves a logical service name to an endpoint.
+// ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Resolves a logical service name ("payments") to the endpoint that
+ * serves it, so code names services and the deployment decides where they
+ * live: a static map, environment variables, DNS, a service registry.
+ *
+ * Preconditions: resolve() of a name has() rejects throws
+ * ConfigurationException::serviceNotFound().
+ *
+ * Thread-safety: implementations that cache or refresh endpoints keep
+ * that state per instance.
+ *
+ * Side effects: implementations backed by a registry may perform I/O.
+ *
+ * Example:
+ *
+ *     $endpoint = $resolver->has('payments') ? $resolver->resolve('payments') : $fallback;
+ *
+ * References: ADR-001; Richardson, Microservices Patterns, ch. 3
+ * (client-side service discovery).
+ *
+ * @see https://microservices.io/patterns/client-side-discovery.html
+ */
 interface ServiceResolver
 {
+    /** @throws ConfigurationException When the service is unknown */
     public function resolve(string $serviceName): ServiceEndpoint;
 
     public function has(string $serviceName): bool;

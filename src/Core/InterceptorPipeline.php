@@ -9,100 +9,82 @@ use KaririCode\ServiceClient\Contract\StreamInterceptor;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
-// ── Core ─────────────────────────────────────────────────────────────
-// Chains interceptors into a pipeline, executing left-to-right.
-// The outbound mirror of the Router's middleware pipeline.
-//
-// Pipeline builds a nested callable stack:
-//   auth → retry → circuitBreak → trace → transport.send()
-// Each interceptor receives (request, next) and can:
-//   - Modify the request before calling next
-//   - Modify the response after calling next
-//   - Short-circuit by returning without calling next
-//   - Wrap next in try/catch for error handling
-// ──────────────────────────────────────────────────────────────────
+// ── Core: InterceptorPipeline ────────────────────────────────────────
+// Chains interceptors around a transport, left to right.
+// ─────────────────────────────────────────────────────────────────────
 
-final class InterceptorPipeline
+/**
+ * Chains interceptors around a transport call, the outbound mirror of a
+ * middleware pipeline: the first interceptor added runs first and sees
+ * the response last (`auth → retry → breaker → transport`). Unary and
+ * stream interceptors are kept apart; adding one returns a new pipeline.
+ *
+ * Preconditions: none.
+ *
+ * Thread-safety: immutable; one pipeline serves every call.
+ *
+ * Side effects: none of its own; execute() runs the interceptors and the
+ * transport.
+ *
+ * Example:
+ *
+ *     $pipeline = new InterceptorPipeline()
+ *         ->addInterceptor(new TracingInterceptor())
+ *         ->addInterceptor(new RetryInterceptor());
+ *     $response = $pipeline->execute($request, $transport->send(...));
+ *
+ * References: ADR-001; gRPC "Interceptors". ARFA 1.3 P3: composition.
+ *
+ * @see https://grpc.io/docs/guides/interceptors/
+ */
+final readonly class InterceptorPipeline
 {
-    /** @var list<Interceptor> */
-    private array $interceptors = [];
-
-    /** @var list<StreamInterceptor> */
-    private array $streamInterceptors = [];
+    /**
+     * @param list<Interceptor>       $interceptors
+     * @param list<StreamInterceptor> $streamInterceptors
+     */
+    public function __construct(
+        private array $interceptors = [],
+        private array $streamInterceptors = [],
+    ) {}
 
     public function addInterceptor(Interceptor $interceptor): self
     {
-        $clone = clone $this;
-        $clone->interceptors = [...$this->interceptors, $interceptor];
-
-        return $clone;
+        return new self([...$this->interceptors, $interceptor], $this->streamInterceptors);
     }
 
     public function addStreamInterceptor(StreamInterceptor $interceptor): self
     {
-        $clone = clone $this;
-        $clone->streamInterceptors = [...$this->streamInterceptors, $interceptor];
-
-        return $clone;
+        return new self($this->interceptors, [...$this->streamInterceptors, $interceptor]);
     }
 
-    /**
-     * Executes the interceptor chain for a unary call.
-     *
-     * @param callable(ServiceRequest): ServiceResponse $transport
-     */
+    /** @param callable(ServiceRequest): ServiceResponse $transport */
     public function execute(ServiceRequest $request, callable $transport): ServiceResponse
     {
-        $chain = $this->buildChain($transport);
+        $next = $transport;
 
-        return $chain($request);
+        foreach (array_reverse($this->interceptors) as $interceptor) {
+            $inner = $next;
+            $next = static fn(ServiceRequest $current): ServiceResponse => $interceptor->intercept($current, $inner);
+        }
+
+        return $next($request);
     }
 
     /**
-     * Executes the stream interceptor chain.
-     *
      * @param callable(ServiceRequest): \Generator<int, ServiceResponse> $transport
+     *
      * @return \Generator<int, ServiceResponse>
      */
     public function executeStream(ServiceRequest $request, callable $transport): \Generator
     {
-        $chain = $this->buildStreamChain($transport);
-
-        return $chain($request);
-    }
-
-    // ── Internal ──────────────────────────────────────────────────
-
-    /**
-     * @param callable(ServiceRequest): ServiceResponse $terminal
-     * @return callable(ServiceRequest): ServiceResponse
-     */
-    private function buildChain(callable $terminal): callable
-    {
-        $next = $terminal;
-
-        // Wrap from right to left so execution order is left to right
-        foreach (array_reverse($this->interceptors) as $interceptor) {
-            $current = $next;
-            $next = static fn (ServiceRequest $req): ServiceResponse => $interceptor->intercept($req, $current);
-        }
-
-        return $next;
-    }
-
-    /**
-     * @param callable(ServiceRequest): \Generator<int, ServiceResponse> $terminal
-     * @return callable(ServiceRequest): \Generator<int, ServiceResponse>
-     */
-    private function buildStreamChain(callable $terminal): callable
-    {
-        $next = $terminal;
+        $next = $transport;
 
         foreach (array_reverse($this->streamInterceptors) as $interceptor) {
-            $current = $next;
-            $next = static fn (ServiceRequest $req): \Generator => $interceptor->interceptStream($req, $current);
+            $inner = $next;
+            $next = static fn(ServiceRequest $current): \Generator => $interceptor->interceptStream($current, $inner);
         }
 
-        return $next;
+        return $next($request);
     }
 }

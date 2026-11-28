@@ -4,12 +4,30 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Enum;
 
-// ── Enum ─────────────────────────────────────────────────────────────
-// Communication patterns, not wire protocols.
-// Each maps to a Transport implementation.
-// Pure enum per ARFA 1.3 E-003 — no external contract.
-// ──────────────────────────────────────────────────────────────────
+// ── Enum: Protocol ───────────────────────────────────────────────────
+// The protocols a service speaks; each maps to transports.
+// ─────────────────────────────────────────────────────────────────────
 
+/**
+ * The protocol of an endpoint, which picks the transport: HttpTransport
+ * for Http, GraphqlTransport for GraphQL, GrpcTransport for Grpc,
+ * SseTransport for Sse, WebSocketTransport for WebSocket. Pure enum (ARFA
+ * 1.3 E-003): no external contract reads a backing value.
+ *
+ * Preconditions: none.
+ *
+ * Thread-safety: an enum; immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $endpoint = new ServiceEndpoint(host: 'events.internal', port: 443, protocol: Protocol::Sse);
+ *
+ * References: ADR-002. ARFA 1.3 E-003: pure enums.
+ *
+ * @see https://www.php.net/manual/en/language.enumerations.basics.php
+ */
 enum Protocol
 {
     case Http;

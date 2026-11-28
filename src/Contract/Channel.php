@@ -4,19 +4,50 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Contract;
 
+use KaririCode\ServiceClient\Exception\ServiceClientException;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
-// ── Contract ─────────────────────────────────────────────────────────
-// Persistent bidirectional channel (WebSocket, gRPC bidi).
-// ──────────────────────────────────────────────────────────────────
+// ── Contract: Channel ────────────────────────────────────────────────
+// An open bidirectional channel (WebSocket, gRPC bidi).
+// ─────────────────────────────────────────────────────────────────────
 
+/**
+ * An open bidirectional channel: send payloads, receive messages one at a
+ * time or as a stream, close it. Implementations come from the channel
+ * factory of WebSocketTransport or another BidirectionalTransport.
+ *
+ * Preconditions: send() and receive() on a closed channel throw
+ * TransportException::channelClosed().
+ *
+ * Thread-safety: a channel belongs to one caller; implementations need
+ * not be safe for concurrent use.
+ *
+ * Side effects: network I/O; close() releases the connection.
+ *
+ * Example:
+ *
+ *     $channel = $client->connect(ServiceRequest::websocket('quotes', '/live'));
+ *     try {
+ *         foreach ($channel->listen() as $message) {
+ *             $board->update($message->json());
+ *         }
+ *     } finally {
+ *         $channel->close();
+ *     }
+ *
+ * References: ADR-001; RFC 6455 §5 (data framing).
+ *
+ * @see https://www.rfc-editor.org/rfc/rfc6455#section-5
+ */
 interface Channel
 {
+    /** @throws ServiceClientException When the channel is closed or the send fails */
     public function send(mixed $payload): void;
 
+    /** @throws ServiceClientException When the channel is closed or the receive fails */
     public function receive(): ServiceResponse;
 
-    /** @return \Generator<int, ServiceResponse> */
+    /** @return \Generator<int, ServiceResponse> the messages until the channel closes */
     public function listen(): \Generator;
 
     public function close(): void;

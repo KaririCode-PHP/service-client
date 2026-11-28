@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\ServiceClient\ValueObject;
+
+use KaririCode\ServiceClient\Exception\ConfigurationException;
+
+// ── Value Object: Backoff ────────────────────────────────────────────
+// Exponential delays with jitter, capped, for retries.
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * The waits between the attempts of RetryInterceptor: after the n-th
+ * failed attempt the delay is `baseDelayMs × multiplier^(n−1)`, capped at
+ * `maxDelayMs`, less a random share of up to `jitter` of it. A jitter of 1
+ * is the "full jitter" of the AWS Architecture Blog (uniform in [0,
+ * delay]); 0 waits the exact delay; the default 0.5 waits between half the
+ * delay and all of it. The cap is never exceeded.
+ *
+ * Preconditions: baseDelayMs ≥ 0, multiplier ≥ 1, maxDelayMs ≥
+ * baseDelayMs, 0 ≤ jitter ≤ 1; the constructor rejects anything else.
+ *
+ * Thread-safety: immutable; delayMilliseconds() draws from random_int().
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $retry = new RetryInterceptor(maxAttempts: 4, backoff: new Backoff(baseDelayMs: 100, maxDelayMs: 2_000));
+ *
+ * References: ADR-009; Brooker, "Exponential Backoff And Jitter", AWS
+ * Architecture Blog (2015).
+ *
+ * @see https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
+ */
+final readonly class Backoff
+{
+    /** @throws ConfigurationException When a setting is out of range */
+    public function __construct(
+        public int $baseDelayMs = 200,
+        public float $multiplier = 2.0,
+        public int $maxDelayMs = 10_000,
+        public float $jitter = 0.5,
+    ) {
+        $problem = match (true) {
+            $baseDelayMs < 0 => 'the base delay must not be negative',
+            $multiplier < 1.0 => 'the multiplier must be at least 1',
+            $maxDelayMs < $baseDelayMs => 'the maximum delay must not be below the base delay',
+            $jitter < 0.0 || $jitter > 1.0 => 'the jitter must be between 0 and 1',
+            default => null,
+        };
+
+        if ($problem !== null) {
+            throw ConfigurationException::invalidConfiguration('Backoff', $problem);
+        }
+    }
+
+    /** Milliseconds to wait after $failedAttempts failed attempts (1 after the first). */
+    public function delayMilliseconds(int $failedAttempts): int
+    {
+        $exponent = (float) max(0, $failedAttempts - 1);
+        $delay = (int) min((float) $this->maxDelayMs, (float) $this->baseDelayMs * $this->multiplier ** $exponent);
+        $spread = (int) floor((float) $delay * $this->jitter);
+
+        return $spread === 0 ? $delay : $delay - random_int(0, $spread);
+    }
+}

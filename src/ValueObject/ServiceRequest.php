@@ -5,17 +5,56 @@ declare(strict_types=1);
 namespace KaririCode\ServiceClient\ValueObject;
 
 use KaririCode\ServiceClient\Enum\Protocol;
+use KaririCode\ServiceClient\Exception\ConfigurationException;
+use KaririCode\ServiceClient\Exception\RequestException;
 
-// ── Value Object ─────────────────────────────────────────────────────
-// Protocol-agnostic outbound request.
-// Immutable — interceptors produce new instances via with*().
-// ──────────────────────────────────────────────────────────────────
+// ── Value Object: ServiceRequest ─────────────────────────────────────
+// A protocol-agnostic outbound request; immutable.
+// ─────────────────────────────────────────────────────────────────────
 
+/**
+ * A protocol-agnostic outbound request: the logical service, the method
+ * (an HTTP method, or the gRPC method path), the protocol, the payload,
+ * the headers, metadata for transports and interceptors (`path` for HTTP,
+ * SSE and WebSocket) and an optional timeout. Interceptors derive new
+ * requests with the with*() methods.
+ *
+ * Header names must be tokens and values free of control characters
+ * other than tab (RFC 9110 §5.1, §5.5), so a value taken from user input
+ * cannot inject a header line (CWE-113); a timeout, when given, is
+ * greater than zero.
+ *
+ * Preconditions: none beyond the constructor's checks.
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $request = ServiceRequest::http('payments', 'POST', '/charges', ['amount' => 1999])
+ *         ->withHeaders(['Idempotency-Key' => $key])
+ *         ->withTimeout(2.5);
+ *
+ * References: ADR-004, ADR-008; RFC 9110 §5.1, §5.5; CWE-113. ARFA 1.3 P2:
+ * immutable values.
+ *
+ * @see https://www.rfc-editor.org/rfc/rfc9110#section-5.5
+ */
 final readonly class ServiceRequest
 {
+    /** A header name: an RFC 9110 token. */
+    private const string HEADER_NAME = '/\A[!#$%&\'*+\-.^_`|~0-9A-Za-z]+\z/';
+
+    /** A header value: no control character but horizontal tab. */
+    private const string HEADER_VALUE = '/\A[^\x00-\x08\x0A-\x1F\x7F]*\z/';
+
     /**
      * @param array<string, string> $headers
      * @param array<string, mixed>  $metadata
+     *
+     * @throws RequestException       When a header name is not a token or a value holds control characters
+     * @throws ConfigurationException When the timeout is zero or negative
      */
     public function __construct(
         public string $service,
@@ -26,111 +65,109 @@ final readonly class ServiceRequest
         public array $metadata = [],
         public ?float $timeoutSeconds = null,
     ) {
+        foreach ($headers as $name => $value) {
+            if (preg_match(self::HEADER_NAME, strval($name)) !== 1 || preg_match(self::HEADER_VALUE, $value) !== 1) {
+                throw RequestException::invalidHeader(strval($name));
+            }
+        }
+
+        if ($timeoutSeconds !== null && $timeoutSeconds <= 0.0) {
+            throw ConfigurationException::invalidConfiguration('ServiceRequest', 'the timeout must be greater than zero');
+        }
     }
 
-    // ── Named Constructors ────────────────────────────────────────
+    // ── Named Constructors ───────────────────────────────────────────────
 
-    public static function http(
-        string $service,
-        string $method,
-        string $path,
-        mixed $payload = null,
-    ): self {
-        return new self(
-            service: $service,
-            method: $method,
-            protocol: Protocol::Http,
-            payload: $payload,
-            metadata: ['path' => $path],
-        );
+    public static function http(string $service, string $method, string $path, mixed $payload = null): self
+    {
+        return new self(service: $service, method: $method, protocol: Protocol::Http, payload: $payload, metadata: ['path' => $path]);
     }
 
-    public static function rpc(
-        string $service,
-        string $rpcMethod,
-        mixed $payload = null,
-    ): self {
-        return new self(
-            service: $service,
-            method: $rpcMethod,
-            protocol: Protocol::Grpc,
-            payload: $payload,
-        );
+    /** $rpcMethod is the gRPC method path, such as "/helloworld.Greeter/SayHello". */
+    public static function rpc(string $service, string $rpcMethod, mixed $payload = null): self
+    {
+        return new self(service: $service, method: $rpcMethod, protocol: Protocol::Grpc, payload: $payload);
     }
 
-    public static function graphql(
-        string $service,
-        string $query,
-        ?array $variables = null,
-    ): self {
-        return new self(
-            service: $service,
-            method: 'POST',
-            protocol: Protocol::GraphQL,
-            payload: ['query' => $query, 'variables' => $variables],
-        );
+    /** @param array<string, mixed>|null $variables */
+    public static function graphql(string $service, string $query, ?array $variables = null): self
+    {
+        return new self(service: $service, method: 'POST', protocol: Protocol::GraphQL, payload: ['query' => $query, 'variables' => $variables]);
     }
 
     public static function sse(string $service, string $path): self
     {
-        return new self(
-            service: $service,
-            method: 'GET',
-            protocol: Protocol::Sse,
-            metadata: ['path' => $path],
-        );
+        return new self(service: $service, method: 'GET', protocol: Protocol::Sse, metadata: ['path' => $path]);
     }
 
+    /** The opening handshake of a WebSocket is a GET (RFC 6455 §4.1). */
     public static function websocket(string $service, string $path): self
     {
-        return new self(
-            service: $service,
-            method: 'CONNECT',
-            protocol: Protocol::WebSocket,
-            metadata: ['path' => $path],
-        );
+        return new self(service: $service, method: 'GET', protocol: Protocol::WebSocket, metadata: ['path' => $path]);
     }
 
-    // ── Immutable Transformers ────────────────────────────────────
+    // ── Derived Requests ─────────────────────────────────────────────────
 
-    /** @param array<string, string> $headers */
+    /**
+     * Adds or replaces headers. Header names are case-insensitive, so a
+     * header already present under another case is replaced as well.
+     *
+     * @param array<string, string> $headers
+     */
     public function withHeaders(array $headers): self
     {
-        return new self(
-            service: $this->service,
-            method: $this->method,
-            protocol: $this->protocol,
-            payload: $this->payload,
-            headers: array_merge($this->headers, $headers),
-            metadata: $this->metadata,
-            timeoutSeconds: $this->timeoutSeconds,
-        );
+        $merged = $this->headers;
+
+        foreach ($headers as $name => $value) {
+            foreach (array_keys($merged) as $existing) {
+                if (strcasecmp(strval($existing), strval($name)) === 0) {
+                    unset($merged[$existing]);
+                }
+            }
+
+            $merged[$name] = $value;
+        }
+
+        return $this->copy(headers: $merged);
     }
 
     public function withTimeout(float $seconds): self
     {
-        return new self(
-            service: $this->service,
-            method: $this->method,
-            protocol: $this->protocol,
-            payload: $this->payload,
-            headers: $this->headers,
-            metadata: $this->metadata,
-            timeoutSeconds: $seconds,
-        );
+        return $this->copy(timeoutSeconds: $seconds);
     }
 
     /** @param array<string, mixed> $metadata */
     public function withMetadata(array $metadata): self
     {
+        return $this->copy(metadata: [...$this->metadata, ...$metadata]);
+    }
+
+    /** The value of a header, matched without regard to case; null when absent. */
+    public function header(string $name): ?string
+    {
+        foreach ($this->headers as $key => $value) {
+            if (strcasecmp(strval($key), $name) === 0) {
+                return $value;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<string, string>|null $headers
+     * @param array<string, mixed>|null  $metadata
+     */
+    private function copy(?array $headers = null, ?array $metadata = null, ?float $timeoutSeconds = null): self
+    {
         return new self(
             service: $this->service,
             method: $this->method,
             protocol: $this->protocol,
             payload: $this->payload,
-            headers: $this->headers,
-            metadata: array_merge($this->metadata, $metadata),
-            timeoutSeconds: $this->timeoutSeconds,
+            headers: $headers ?? $this->headers,
+            metadata: $metadata ?? $this->metadata,
+            timeoutSeconds: $timeoutSeconds ?? $this->timeoutSeconds,
         );
     }
 }

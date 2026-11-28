@@ -5,15 +5,34 @@ declare(strict_types=1);
 namespace KaririCode\ServiceClient\Core;
 
 use KaririCode\ServiceClient\Contract\ServiceResolver;
-use KaririCode\ServiceClient\Exception\ServiceClientException;
+use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
 
-// ── Core ─────────────────────────────────────────────────────────────
-// Simple map-based service resolver.
-// For production: implement ServiceResolver with Consul, K8s DNS,
-// or environment-variable-based resolution.
-// ──────────────────────────────────────────────────────────────────
+// ── Core: MapServiceResolver ─────────────────────────────────────────
+// A ServiceResolver over a map of registered endpoints.
+// ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Resolves service names from endpoints registered at boot. For a fleet
+ * that moves, implement ServiceResolver over DNS, environment variables
+ * or a registry such as Consul.
+ *
+ * Preconditions: register every service before the first call.
+ *
+ * Thread-safety: register() changes the instance; register at boot, then
+ * only resolve.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $resolver = new MapServiceResolver();
+ *     $resolver->register('payments', new ServiceEndpoint(host: 'payments.internal', port: 443, protocol: Protocol::Http));
+ *
+ * References: ADR-001; Richardson, Microservices Patterns, ch. 3.
+ *
+ * @see https://microservices.io/patterns/client-side-discovery.html
+ */
 final class MapServiceResolver implements ServiceResolver
 {
     /** @var array<string, ServiceEndpoint> */
@@ -24,15 +43,13 @@ final class MapServiceResolver implements ServiceResolver
         $this->services[$name] = $endpoint;
     }
 
+    #[\Override]
     public function resolve(string $serviceName): ServiceEndpoint
     {
-        if (!isset($this->services[$serviceName])) {
-            throw ServiceClientException::serviceNotFound($serviceName);
-        }
-
-        return $this->services[$serviceName];
+        return $this->services[$serviceName] ?? throw ConfigurationException::serviceNotFound($serviceName);
     }
 
+    #[\Override]
     public function has(string $serviceName): bool
     {
         return isset($this->services[$serviceName]);

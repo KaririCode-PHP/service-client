@@ -1,0 +1,172 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\ServiceClient\Tests\Integration;
+
+use KaririCode\ServiceClient\Enum\Protocol;
+use KaririCode\ServiceClient\Exception\TransportException;
+use KaririCode\ServiceClient\Transport\GraphqlTransport;
+use KaririCode\ServiceClient\Transport\HttpTransport;
+use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+use PHPUnit\Framework\TestCase;
+
+/** HttpTransport against PHP's built-in web server. */
+final class HttpTransportTest extends TestCase
+{
+    private static LocalServer $server;
+
+    #[\Override]
+    public static function setUpBeforeClass(): void
+    {
+        self::$server = LocalServer::start();
+    }
+
+    #[\Override]
+    public static function tearDownAfterClass(): void
+    {
+        self::$server->stop();
+    }
+
+    public function testAGetReachesTheServerWithItsPathQueryAndHeaders(): void
+    {
+        $response = $this->send($this->request(method: 'get', path: '/echo?page=2&q=a%20b')->withHeaders(['X-Tenant' => 'acme', 'Accept' => 'application/json']));
+
+        self::assertSame(200, $response->statusCode);
+        self::assertSame('application/json', $response->header('content-type'));
+        $echo = $response->json();
+        self::assertSame('GET', $echo['method']);
+        self::assertSame('/echo', $echo['path']);
+        self::assertSame(['page' => '2', 'q' => 'a b'], $echo['query']);
+        self::assertIsArray($echo['headers']);
+        self::assertSame('acme', $echo['headers']['x-tenant']);
+        self::assertSame('', $echo['body']);
+        self::assertGreaterThan(0.0, $response->durationMs);
+    }
+
+    public function testAnArrayPayloadIsSentAsJson(): void
+    {
+        $echo = $this->send($this->request(method: 'POST', path: '/echo', payload: ['amount' => 1999, 'currency' => 'BRL']))->json();
+
+        self::assertSame('POST', $echo['method']);
+        self::assertSame('{"amount":1999,"currency":"BRL"}', $echo['body']);
+        self::assertIsArray($echo['headers']);
+        self::assertSame('application/json', $echo['headers']['content-type']);
+        self::assertSame('32', $echo['headers']['content-length']);
+    }
+
+    public function testAStringPayloadIsSentAsItIs(): void
+    {
+        $echo = $this->send($this->request(method: 'PUT', path: '/echo', payload: '<note>raw</note>'))->json();
+
+        self::assertSame('<note>raw</note>', $echo['body']);
+        self::assertIsArray($echo['headers']);
+        self::assertSame('application/octet-stream', $echo['headers']['content-type']);
+    }
+
+    public function testTheRequestsContentTypeWins(): void
+    {
+        $echo = $this->send($this->request(method: 'POST', path: '/echo', payload: '<note/>')->withHeaders(['content-type' => 'application/xml']))->json();
+
+        self::assertIsArray($echo['headers']);
+        self::assertSame('application/xml', $echo['headers']['content-type']);
+    }
+
+    public function testErrorStatusesAreResponses(): void
+    {
+        foreach ([404, 500, 503] as $status) {
+            $response = $this->send($this->request(path: "/status/{$status}"));
+
+            self::assertSame($status, $response->statusCode);
+            self::assertSame("status {$status}", $response->body);
+        }
+    }
+
+    public function testARedirectIsReturnedNotFollowed(): void
+    {
+        $response = $this->send($this->request(path: '/redirect')->withHeaders(['Authorization' => 'Bearer secret']));
+
+        self::assertSame(302, $response->statusCode);
+        self::assertSame('/echo', $response->header('Location'));
+    }
+
+    public function testRepeatedHeadersAreJoined(): void
+    {
+        self::assertSame('a, b', $this->send($this->request(path: '/headers'))->header('X-Multi'));
+    }
+
+    public function testABodyUpToTheLimitIsRead(): void
+    {
+        $response = new HttpTransport(maxResponseBytes: 1024)->send($this->request(path: '/large/1024'));
+
+        self::assertSame(str_repeat('x', 1024), $response->body);
+    }
+
+    public function testABodyOverTheLimitIsRefused(): void
+    {
+        $this->expectException(TransportException::class);
+        $this->expectExceptionCode(6422);
+        $this->expectExceptionMessage('exceeds 1024 bytes');
+
+        new HttpTransport(maxResponseBytes: 1024)->send($this->request(path: '/large/1025'));
+    }
+
+    public function testASlowAnswerTimesOut(): void
+    {
+        $start = hrtime(true);
+
+        try {
+            $this->send($this->request(path: '/slow/3000')->withTimeout(0.5));
+            self::fail('the answer is too slow');
+        } catch (TransportException $exception) {
+            self::assertSame(6411, $exception->getCode());
+            self::assertSame('[SC_6411] Service "svc" did not answer within 0.5 s.', $exception->getMessage());
+        }
+
+        self::assertLessThan(2_500.0, (hrtime(true) - $start) / 1_000_000);
+    }
+
+    public function testABodyThatStallsTimesOut(): void
+    {
+        $this->expectException(TransportException::class);
+        $this->expectExceptionCode(6411);
+
+        $this->send($this->request(path: '/stall')->withTimeout(0.5));
+    }
+
+    public function testTheDefaultTimeoutAppliesToARequestWithoutOne(): void
+    {
+        $this->expectException(TransportException::class);
+        $this->expectExceptionCode(6411);
+
+        new HttpTransport(defaultTimeoutSeconds: 0.5)->send($this->request(path: '/slow/3000'));
+    }
+
+    public function testGraphqlOverRealHttp(): void
+    {
+        $response = new GraphqlTransport(new HttpTransport())->send(
+            ServiceRequest::graphql('catalog', '{ ping }')->withMetadata(['_endpoint' => $this->base(), 'path' => '/echo']),
+        );
+
+        self::assertSame(200, $response->statusCode);
+        self::assertIsArray($response->body);
+        self::assertSame('POST', $response->body['method']);
+        self::assertSame('{"query":"{ ping }","variables":null}', $response->body['body']);
+    }
+
+    private function send(ServiceRequest $request): ServiceResponse
+    {
+        return new HttpTransport(defaultTimeoutSeconds: 5.0)->send($request);
+    }
+
+    private function request(string $method = 'GET', string $path = '/', mixed $payload = null): ServiceRequest
+    {
+        return new ServiceRequest(service: 'svc', method: $method, protocol: Protocol::Http, payload: $payload, metadata: ['_endpoint' => $this->base(), 'path' => $path]);
+    }
+
+    private function base(): string
+    {
+        return 'http://127.0.0.1:' . self::$server->port;
+    }
+}

@@ -8,14 +8,40 @@ use KaririCode\ServiceClient\Contract\Interceptor;
 use KaririCode\ServiceClient\Contract\ServiceResolver;
 use KaririCode\ServiceClient\Contract\StreamInterceptor;
 
-// ── Core ─────────────────────────────────────────────────────────────
-// Fluent builder for ServiceClient.
-// Separates construction from usage.
-// ──────────────────────────────────────────────────────────────────
+// ── Core: ServiceClientFactory ───────────────────────────────────────
+// Builds a ServiceClient: resolver, transports, interceptors.
+// ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Builds a ServiceClient fluently: the resolver (an empty
+ * MapServiceResolver by default), the transports (an empty registry by
+ * default), the global interceptors in the order they run, and the
+ * per-service configurations. build() can be called again; each client
+ * gets the settings of that moment.
+ *
+ * Preconditions: none.
+ *
+ * Thread-safety: a builder; use it at boot, from one place.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $client = ServiceClientFactory::create()
+ *         ->withResolver($resolver)
+ *         ->withTransports($transports)
+ *         ->addGlobalInterceptor(new TracingInterceptor())
+ *         ->configureService('payments', $paymentsConfiguration)
+ *         ->build();
+ *
+ * References: ADR-001; Gamma et al., Design Patterns, "Builder".
+ *
+ * @see https://github.com/KaririCode-PHP/service-client/blob/main/docs/adr/ADR-001-interceptor-pipeline.md
+ */
 final class ServiceClientFactory
 {
     private ?ServiceResolver $resolver = null;
+
     private ?TransportRegistry $transports = null;
 
     /** @var list<Interceptor> */
@@ -25,7 +51,12 @@ final class ServiceClientFactory
     private array $globalStreamInterceptors = [];
 
     /** @var array<string, ServiceConfiguration> */
-    private array $serviceConfigs = [];
+    private array $serviceConfigurations = [];
+
+    public static function create(): self
+    {
+        return new self();
+    }
 
     public function withResolver(ServiceResolver $resolver): self
     {
@@ -55,34 +86,20 @@ final class ServiceClientFactory
         return $this;
     }
 
-    public function configureService(string $name, ServiceConfiguration $config): self
+    public function configureService(string $name, ServiceConfiguration $configuration): self
     {
-        $this->serviceConfigs[$name] = $config;
+        $this->serviceConfigurations[$name] = $configuration;
 
         return $this;
     }
 
     public function build(): ServiceClient
     {
-        $resolver = $this->resolver ?? new MapServiceResolver();
-        $transports = $this->transports ?? new TransportRegistry();
-
-        $pipeline = new InterceptorPipeline();
-
-        foreach ($this->globalInterceptors as $interceptor) {
-            $pipeline = $pipeline->addInterceptor($interceptor);
-        }
-
-        foreach ($this->globalStreamInterceptors as $interceptor) {
-            $pipeline = $pipeline->addStreamInterceptor($interceptor);
-        }
-
-        $client = new ServiceClient($resolver, $transports, $pipeline);
-
-        foreach ($this->serviceConfigs as $name => $config) {
-            $client->configure($name, $config);
-        }
-
-        return $client;
+        return new ServiceClient(
+            resolver: $this->resolver ?? new MapServiceResolver(),
+            transports: $this->transports ?? new TransportRegistry(),
+            globalPipeline: new InterceptorPipeline($this->globalInterceptors, $this->globalStreamInterceptors),
+            configurations: $this->serviceConfigurations,
+        );
     }
 }
