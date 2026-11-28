@@ -1,124 +1,156 @@
-# SPEC-001: KaririCode\ServiceClient V4.0
+# SPEC-001: KaririCode\ServiceClient 4.0
 
-**ARFA Version:** 1.3
-**Conformance Level:** 1 (Structural)
-**Error Code Range:** SC-6000–6099
-
----
+- **Version:** 4.0.1
+- **Standards:** KaririCode Specification V4.3.3; ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2
+- **Error code block:** SC 6400–6499 (ADR-006)
 
 ## 1. Purpose
 
-Protocol-agnostic outbound service client. The mirror of KaririCode\Router: Router resolves inbound protocol → handler; ServiceClient resolves service name → transport → interceptor chain.
+A protocol-agnostic client for outbound service calls, the mirror of the
+KaririCode router: the router resolves an inbound protocol to a handler;
+the client resolves a service name to an endpoint, runs an interceptor
+chain and sends the call through the transport of the endpoint's
+protocol.
 
 ## 2. Architecture
 
 ```
-ServiceClient
-├── Contract/        8 interfaces
-├── Core/            5 classes (Client, Factory, Pipeline, Registry, Resolver)
-├── Enum/            2 pure enums
-├── ValueObject/     4 readonly classes
-├── Exception/       1 class, 10 semantic factories
-├── Transport/       5 implementations
-├── Interceptor/     7 implementations
-└── Integration/     4 ecosystem bridges
+src/
+├── Contract/      9 interfaces (transports, channel, interceptors, resolver, credentials, token source)
+├── Core/          ServiceClient, ServiceClientFactory, InterceptorPipeline, TransportRegistry,
+│                  MapServiceResolver, ServiceConfiguration
+├── Enum/          Protocol (pure)
+├── Exception/     ScCode, the marker ServiceClientException and six final exceptions
+├── Integration/   CircuitBreakerBridge, RateLimiterBridge, ObservabilityBridge
+├── Interceptor/   Retry, CircuitBreaker, Auth, Tracing, RateLimit, Timeout, Logging
+├── Transport/     Http, Graphql, Grpc, Sse, WebSocket; HttpStream and SseParser (internal)
+└── ValueObject/   ServiceRequest, ServiceResponse, ServiceEndpoint, CallResult, Backoff
 ```
 
 ## 3. Contracts
 
-| Contract | Pattern | Used By |
-|----------|---------|---------|
-| Transport | Unary request/response | HTTP, gRPC, GraphQL |
-| StreamingTransport | Server-stream (1:N) | SSE, gRPC server-stream |
-| BidirectionalTransport | Persistent channel | WebSocket, gRPC bidi |
-| Channel | Bidi I/O | WebSocket connection |
-| Interceptor | Unary call wrapping | All 7 interceptors |
-| StreamInterceptor | Stream call wrapping | Future stream interceptors |
-| ServiceResolver | Name → endpoint | MapServiceResolver |
-| CredentialProvider | Endpoint → auth headers | AuthInterceptor |
+| Contract | Pattern | Implementations |
+|---|---|---|
+| Transport | one request, one response | HttpTransport, GraphqlTransport, GrpcTransport |
+| StreamingTransport | one request, N responses | SseTransport |
+| BidirectionalTransport | a channel | WebSocketTransport |
+| Channel | send, receive, listen, close | the application's (from the channel factory) |
+| Interceptor | wraps a unary call | the seven interceptors, three bridges |
+| StreamInterceptor | wraps a streaming call | the application's |
+| ServiceResolver | name → endpoint | MapServiceResolver |
+| CredentialProvider | endpoint → headers | the application's |
+| TokenSource | audience → token, refresh | the application's |
+
+Transports select themselves with `supports(Protocol)`; the registry
+returns the first registered transport of the call pattern that supports
+the endpoint's protocol.
 
 ## 4. Call Patterns
 
-| Pattern | Method | Transport Contract | Example |
-|---------|--------|--------------------|---------|
-| Unary | `call()` | Transport | HTTP POST, gRPC unary, GraphQL query |
-| Server Stream | `stream()` | StreamingTransport | SSE, gRPC server-stream |
-| Bidirectional | `connect()` | BidirectionalTransport | WebSocket, gRPC bidi |
+| Pattern | Method | Contract | Notes |
+|---|---|---|---|
+| Unary | `call()` → `CallResult` | Transport | attempts and trace ID from the response metadata |
+| Server stream | `stream()` → `Generator<ServiceResponse>` | StreamingTransport | lazy: nothing is sent before the first iteration |
+| Bidirectional | `connect()` → `Channel` | BidirectionalTransport | the unary interceptors see the opening as a 101; an interceptor that answers without opening fails the call (6410) |
+
+Each call: the endpoint comes from the service's `ServiceConfiguration`,
+else the resolver; the request receives `_endpoint` (the base URI),
+`_host`, `_port` and `_tls` metadata and the service's default timeout
+when it has none; the global interceptors run, then the service's.
 
 ## 5. Interceptor Pipeline
 
-Execution: left-to-right (first added = outermost wrapper).
+Execution is left to right: the first interceptor added is the outermost.
+The pipeline is an immutable value; adding an interceptor returns a new
+pipeline. Unary and stream interceptors are separate lists.
 
-```
-Request → Auth → Retry → CircuitBreaker → Tracing → Transport → Response
-```
+## 6. Values
 
-Global interceptors apply to all services. Per-service interceptors are appended after global ones.
+- `ServiceRequest`: header names are RFC 9110 tokens, values have no
+  control character but tab; a timeout is positive. `withHeaders()`
+  replaces a name in any case; `header()` looks up without case.
+- `ServiceEndpoint`: a host name or IP address, a port in 1–65535, a base
+  path that is empty or starts with "/" and has no query, fragment,
+  spaces or controls; `baseUri()` brackets IPv6 hosts and drops default
+  ports.
+- `ServiceResponse`: `json()` decodes a string body (depth 512) or throws
+  ResponseException (6430); `withMetadata()` lets interceptors report.
+- `Backoff`: `baseDelayMs × multiplier^(n−1)`, capped at `maxDelayMs`,
+  less a random share of up to `jitter`.
 
-Pipeline is immutable: `addInterceptor()` returns a new pipeline instance (P1 compliant).
+## 7. Transports
 
-## 6. Transport Implementations
+| Transport | Behaviour |
+|---|---|
+| HttpTransport | HTTP/1.1 over PHP's stream wrapper; JSON for non-string payloads, octet-stream for strings unless Content-Type is set; redirects returned; TLS verified; read timeout from the request or the default (30 s); bodies up to 16 MiB |
+| GraphqlTransport | POST of the envelope to `path` or /graphql; `data` as the body, `errors` in `graphql_errors`; the HTTP status kept; non-JSON HTTP errors passed through |
+| GrpcTransport | invoker(target `host:port`, method, message, metadata) → `[message, status]`; status code mapped to HTTP (google.rpc.Code); a missing status fails (6420) |
+| SseTransport | GET with Accept: text/event-stream; non-2xx fails (6421), another content type fails (6420); events per WHATWG HTML §9.2.6 with `event_type` and `last_event_id` |
+| WebSocketTransport | channel factory(request) → Channel; anything else fails (6420) |
 
-| Transport | Protocol | Dependencies |
-|-----------|----------|-------------|
-| HttpTransport | Http, GraphQL | PHP streams (zero deps) |
-| GraphqlTransport | GraphQL | Wraps any Transport |
-| GrpcTransport | Grpc | Closure injection (ext-grpc optional) |
-| SseTransport | Sse | PHP streams |
-| WebSocketTransport | WebSocket | Closure injection |
+## 8. Error Model
 
-## 7. Error Model
+| Code | Class | Family | Meaning |
+|---|---|---|---|
+| 6401 | ConfigurationException | Configuration | service not registered |
+| 6402 | ConfigurationException | Configuration | no transport of the pattern supports the protocol |
+| 6410 | TransportException | Runtime | connection failed |
+| 6411 | TransportException | Runtime | timeout |
+| 6420 | TransportException | Runtime | transport error |
+| 6421 | TransportException | Runtime | stream rejected (status) |
+| 6422 | TransportException | Runtime | response too large |
+| 6423 | UpstreamErrorException | Runtime | a 5xx carried through a contract circuit breaker |
+| 6430 | ResponseException | Protocol | body not valid JSON |
+| 6431 | RequestException | Validation | payload JSON cannot encode |
+| 6440 | CircuitOpenException | Runtime (CallNotPermittedException) | circuit open, with Retry-After |
+| 6460 | TransportException | Runtime | channel closed |
+| 6470 | RequestException | Validation | invalid header |
+| 6471 | RequestException | Validation | invalid method |
+| 6472 | RequestException | Validation | invalid path |
+| 6490 | ConfigurationException | Configuration | setting out of range |
+| 6491 | ConfigurationException | Configuration | invalid endpoint |
 
-| Code | Factory | HTTP Equiv |
-|------|---------|-----------|
-| 6001 | serviceNotFound | 404 |
-| 6002 | transportNotFound | 501 |
-| 6010 | connectionFailed | 502 |
-| 6011 | timeout | 504 |
-| 6020 | transportError | 502 |
-| 6030 | serializationFailed | 400 |
-| 6040 | circuitOpen | 503 |
-| 6050 | exhaustedRetries | 503 |
-| 6060 | channelClosed | 410 |
-| 6090 | invalidConfiguration | 500 |
+Messages start with `[SC_<code>]` and carry no header value, payload,
+body or URL.
 
-## 8. Ecosystem Integration
+## 9. Resilience
 
-| Bridge | KaririCode Package | Duck-typed Method |
-|--------|-------------------|-------------------|
-| CircuitBreakerBridge | circuit-breaker ^4.0 | execute(callable): mixed |
-| RateLimiterBridge | rate-limiter ^4.0 | attempt(string): bool |
-| ObservabilityBridge | observability ^4.0 | Closure-based spans + metrics |
-| AuthenticatorBridge | authenticator ^4.1 | issueToken(string): string |
+- RetryInterceptor: 429 and 503 for any request; 500, 502, 504,
+  ConnectionFailed and Timeout only for idempotent methods or an
+  Idempotency-Key header; Retry-After or the backoff between attempts
+  (ADR-009).
+- CircuitBreakerInterceptor: per service, opens at the threshold of
+  consecutive failures (5xx, TransportException, ResponseException,
+  exceptions from outside the package), rejects with the seconds left,
+  admits one trial after the open duration; monotonic clock.
+- RateLimitInterceptor: a token bucket per instance; waits for a token;
+  monotonic clock.
+- CircuitBreakerBridge, RateLimiterBridge: the contract's breaker and
+  limiter (ADR-007).
 
-## 9. ARFA 1.3 Conformance
+## 10. ARFA 1.3 and Spec V4.3.3
 
-| Principle | Compliance |
-|-----------|-----------|
-| P1: Immutable State | ServiceRequest, ServiceResponse, CallResult are readonly. Pipeline is immutable. |
-| P4: Protocol Agnostic | Single API for HTTP, gRPC, GraphQL, WebSocket, SSE |
-| P5: Observability | TracingInterceptor (W3C), LoggingInterceptor, ObservabilityBridge |
-
-## 10. Errata Compliance
-
-| Errata | Status |
-|--------|--------|
-| E-001: No jsonSerialize | ✅ Zero occurrences |
-| E-002: No property hooks on readonly | ✅ N/A |
-| E-003: Backed enums justified | ✅ All enums are pure |
-| E-005: No padding docs | ✅ Docs are substance-only |
+| Rule | How |
+|---|---|
+| P2 immutable values | the values and the pipeline are readonly; the client is immutable |
+| P3 composition | interceptors and bridges compose around transports |
+| P4 protocol-agnostic core | one API for five protocols |
+| P5 coded failures, observability | ScCode, the exception families, tracing, logging and the observability bridge |
+| E-003 pure enums | Protocol is pure; ScCode is backed because `getCode()` reads it |
+| §13, §17, §29, §30, §32 | checked by the conformance suite and the gates (ADR-005) |
 
 ## 11. File Inventory
 
-| Directory | Files | LoC |
-|-----------|-------|-----|
-| src/Contract | 8 | ~160 |
-| src/Core | 5 | ~350 |
-| src/Enum | 1 | ~20 |
-| src/ValueObject | 4 | ~260 |
-| src/Exception | 1 | ~90 |
-| src/Transport | 5 | ~340 |
-| src/Interceptor | 7 | ~430 |
-| src/Integration | 4 | ~180 |
-| tests/Unit | 14 | ~1,020 |
-| **Total** | **61** | **~3,290** |
+| Directory | Files |
+|---|---|
+| src/Contract | 9 |
+| src/Core | 6 |
+| src/Enum | 1 |
+| src/Exception | 8 |
+| src/Integration | 3 |
+| src/Interceptor | 7 |
+| src/Transport | 7 |
+| src/ValueObject | 5 |
+| tests/Unit | 23, of which 7 are doubles |
+| tests/Integration | 4, with the server router in tests/Fixture |
+| tests/Conformance | 2 |

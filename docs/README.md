@@ -6,39 +6,37 @@
 Application
     │
     ▼
-ServiceClient ─── ServiceResolver ─── ServiceEndpoint
+ServiceClient ─── ServiceConfiguration or ServiceResolver ─── ServiceEndpoint
     │
-    ├── InterceptorPipeline (global + per-service)
-    │   ├── TracingInterceptor
-    │   ├── AuthInterceptor
-    │   ├── RetryInterceptor
-    │   ├── CircuitBreakerInterceptor
-    │   ├── RateLimitInterceptor
+    ├── InterceptorPipeline (global, then per service)
+    │   ├── TracingInterceptor        W3C traceparent
+    │   ├── AuthInterceptor           per-service credentials, token refresh on 401
+    │   ├── RetryInterceptor          only what is safe to repeat
+    │   ├── CircuitBreakerInterceptor / CircuitBreakerBridge
+    │   ├── RateLimitInterceptor / RateLimiterBridge
     │   ├── TimeoutInterceptor
-    │   └── LoggingInterceptor
+    │   └── LoggingInterceptor / ObservabilityBridge
     │
-    └── TransportRegistry
-        ├── HttpTransport       (Unary)
-        ├── GraphqlTransport    (Unary)
-        ├── GrpcTransport       (Unary)
-        ├── SseTransport        (Streaming)
-        └── WebSocketTransport  (Bidirectional)
+    └── TransportRegistry (by the endpoint's Protocol)
+        ├── HttpTransport       unary
+        ├── GraphqlTransport    unary
+        ├── GrpcTransport       unary
+        ├── SseTransport        streaming
+        └── WebSocketTransport  bidirectional
 ```
 
-## ARFA 1.3 Compliance
+## Index
 
-| Principle | How |
-|-----------|-----|
-| P1 Immutable State | readonly VOs, immutable pipeline |
-| P4 Protocol Agnostic | Single API, 5 transports |
-| P5 Observability | Tracing, logging, metrics bridges |
-
-## Documentation Index
-
-| Document | Description |
-|----------|------------|
-| [ADR-001](adr/ADR-001-interceptor-pipeline.md) | Interceptor pipeline over decorator chain |
-| [ADR-002](adr/ADR-002-protocol-enum.md) | Protocol enum over string discriminator |
-| [ADR-003](adr/ADR-003-duck-typed-bridges.md) | Duck-typed bridges over hard dependencies |
-| [ADR-004](adr/ADR-004-immutable-request-response.md) | Immutable request/response value objects |
-| [SPEC-001](spec/SPEC-001-service-client.md) | Full component specification |
+| Document | Subject |
+|---|---|
+| [ADR-001](adr/ADR-001-interceptor-pipeline.md) | Interceptor pipeline over a decorator chain |
+| [ADR-002](adr/ADR-002-protocol-enum.md) | Protocol enum over a string discriminator |
+| [ADR-003](adr/ADR-003-duck-typed-bridges.md) | Duck-typed bridges (superseded in part by ADR-007) |
+| [ADR-004](adr/ADR-004-immutable-request-response.md) | Immutable request and response values |
+| [ADR-005](adr/ADR-005-toolchain-through-kcode.md) | Quality gates through KaririCode Devkit |
+| [ADR-006](adr/ADR-006-error-codes-and-exception-families.md) | Error codes SC 6400–6499 on the exception families |
+| [ADR-007](adr/ADR-007-resilience-and-auth-on-contracts.md) | Resilience and credentials on contracts |
+| [ADR-008](adr/ADR-008-http-transport-hardening.md) | HTTP transports that keep requests and secrets where they belong |
+| [ADR-009](adr/ADR-009-retry-only-what-is-safe-to-repeat.md) | Retry only what is safe to repeat |
+| [SPEC-001](spec/SPEC-001-service-client.md) | Component specification |
+| [QD-V433-COMPLIANCE](quality/QD-V433-COMPLIANCE.md) | Quality record against Spec V4.3.3 |

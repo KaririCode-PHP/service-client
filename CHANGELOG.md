@@ -1,34 +1,142 @@
 # Changelog
 
-## [4.0.1] — 2026-03-09
+All notable changes to this package are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package
+follows [Semantic Versioning](https://semver.org/).
 
-### Fixed
-- **P0 HttpTransport.supports()** falsely claimed GraphQL support, causing GraphqlTransport to be bypassed depending on registration order
-- **P0 HttpTransport.parseStatusCode()** returned first HTTP status line instead of last — redirect chains (301→200) reported the redirect status instead of the final response
-- **P0 CircuitBreakerInterceptor HALF_OPEN** state never properly reset failure counter — single failure after cooldown immediately re-opened without giving the probe a fair chance
-- **P0 ServiceClient.connect()** bypassed the entire interceptor pipeline — auth, tracing, and logging were not applied to bidirectional connections
+## [Unreleased]
 
-### Changed
-- RetryInterceptor now catches `\Throwable` instead of only `ServiceClientException`, with transient error filtering (`isTransientException()`)
-- `ServiceConfiguration.defaultTimeoutSeconds` is now consumed by `ServiceClient.enrichRequest()` — previously it was a dead property
-- `ServiceClient.configure()` docblock warns boot-time-only usage for long-running workers
+## [4.0.1] — 2026-11-28
 
-### Removed
-- Unused `CallPattern` enum (YAGNI — never referenced by any class)
-- Unused `$halfOpenSuccessRatio` constructor parameter from `CircuitBreakerInterceptor`
-- Unused `$buffer` variable in `SseTransport`
+The first release published from this repository: the 4.0 line was
+developed outside it and delivered as a tarball, and no 4.0.x was ever
+installable (it required an unpublished `kariricode/contract` ^4.0). It
+was prepared in two passes — the tarball's own review of 2026-03-09
+(4.0.1 over 4.0.0, recorded below the conformance pass) and the
+conformance pass of 2026-11-28 to KaririCode Specification V4.3.3.
 
-## [4.0.0] — 2026-03-09
+### Spec V4.3.3 conformance (2026-11-28)
 
-### Breaking
-- Initial release. No prior API to break.
+**Breaking**
 
-### Added
-- Protocol-agnostic ServiceClient with three call patterns: unary, streaming, bidirectional
-- 8 contracts: Transport, StreamingTransport, BidirectionalTransport, Channel, Interceptor, StreamInterceptor, ServiceResolver, CredentialProvider
-- 5 transport implementations: HTTP, GraphQL, gRPC, SSE, WebSocket
-- 7 interceptors: Retry, CircuitBreaker, Auth, Tracing, RateLimit, Timeout, Logging
-- 4 ecosystem bridges: CircuitBreakerBridge, RateLimiterBridge, ObservabilityBridge, AuthenticatorBridge
-- InterceptorPipeline with immutable left-to-right chain execution
-- ServiceClientFactory with fluent builder API
-- MapServiceResolver for static endpoint configuration
+- Requires `kariricode/contract` ^2.11 and `kariricode/exception` ^2.0.2;
+  `composer.lock` is committed and `extra.arfa` became `extra.kariricode`
+  (ADR-005).
+- Every exception carries a code from block 6400–6499 under the prefix SC
+  (ADR-006): `ServiceClientException` is now the interface every exception
+  implements; the factories moved to `ConfigurationException`,
+  `TransportException`, `CircuitOpenException`, `ResponseException` and
+  `RequestException`. All codes changed (6000–6099, which
+  kariricode/database holds, became SC_6401–SC_6491); `exhaustedRetries()`
+  and `serializationFailed()` are removed.
+- `Transport`, `StreamingTransport` and `BidirectionalTransport` take a
+  `Protocol` in `supports()`, and `TransportRegistry` looks transports up
+  by `Protocol` (ADR-002).
+- RetryInterceptor repeats 500, 502, 504, connection failures and
+  timeouts only for idempotent methods or requests with an
+  Idempotency-Key header; its constructor takes `maxAttempts`, a
+  `Backoff` and a sleep closure (ADR-009).
+- HttpTransport and SseTransport no longer follow redirects; a 3xx is
+  returned (ADR-008).
+- `ServiceClient` takes its per-service configurations in the constructor
+  and `configure()` is removed; `ServiceClientFactory` passes them
+  (ADR-001).
+- CircuitBreakerBridge takes a `Resilience\CircuitBreaker` and
+  RateLimiterBridge a `Resilience\RateLimiter` of kariricode/contract;
+  `AuthenticatorBridge` is removed (ADR-007).
+- `ServiceRequest` rejects invalid header names and values and timeouts
+  that are not positive; `ServiceEndpoint` rejects hosts, ports and base
+  paths that cannot form a URL.
+- `CallResult::$fromCache` is removed; GrpcTransport passes the target as
+  `host:port`; `ServiceRequest::websocket()` uses GET.
+
+**Added**
+
+- `ValueObject\Backoff`; `Contract\TokenSource` and
+  `AuthInterceptor::fromTokenSource()`; `ServiceClientFactory::create()`;
+  `ServiceRequest::header()`, `ServiceResponse::header()` and
+  `ServiceResponse::withMetadata()`; `Exception\ScCode` and
+  `UpstreamErrorException`.
+- `HttpTransport` options `defaultTimeoutSeconds` and `maxResponseBytes`.
+- The integration suite, which runs the transports against PHP's
+  built-in web server, and the conformance suite.
+- SECURITY.md, CONTRIBUTING.md, ADR-005 to ADR-009 and the QD-V433
+  record.
+
+**Changed**
+
+- The gates run through KaririCode Devkit with the root configs:
+  PHPStan level max on `src` and `tests`, Psalm level 1, PER-CS 3.0, the
+  §13 budgets with an empty baseline, Infection with MSI ≥ 80, the secret
+  scan and both audits; CI pins actions by SHA and kcode by SHA-256
+  (ADR-005).
+- A string payload is sent as application/octet-stream unless the
+  request sets Content-Type.
+- The built-in circuit breaker and rate limiter read a monotonic clock;
+  the circuit breaker counts only failures of the dependency.
+- Every type documents its preconditions, thread safety, side effects,
+  an example and its references; calls with three or more arguments name
+  them; ADR-001 to ADR-004 follow the canonical layout and record their
+  amendments.
+
+**Fixed**
+
+- RetryInterceptor repeated a POST after a 502, a 504 or a dropped
+  connection, which could duplicate a payment; its jitter could exceed
+  the maximum delay, it ignored Retry-After, and `maxAttempts: 0` threw
+  without sending.
+- Header values and methods went to the wire unchecked, so input with
+  CR LF could inject headers or a request (CWE-113).
+- Redirects were followed with the original headers, Authorization
+  included, to any origin.
+- Failures carried PHP's warning, with the full URL and its query string.
+- A timeout was reported as a connection failure; bodies had no size
+  limit; a repeated response header kept only its last value; the status
+  came from `$http_response_header`, which PHP 8.5 deprecates.
+- SseTransport dropped `data:` lines without a space, ignored ids and
+  parsed error pages as event streams.
+- GraphqlTransport answered 200 for any response with GraphQL errors.
+- GrpcTransport treated a missing status as OK.
+- `ServiceResponse::json()` threw an uncoded `JsonException`.
+- CircuitBreakerBridge recognised a rejection by searching the message
+  for "circuit" or "open"; RateLimiterBridge treated the limiter's
+  decision object as true and never limited a call; AuthenticatorBridge
+  called a method kariricode/authenticator does not have.
+- CircuitBreakerInterceptor opened on the caller's own invalid requests;
+  RateLimitInterceptor divided by a refill rate of zero.
+- TracingInterceptor sent any string the provider returned as the trace
+  ID.
+- `CallResult` never reported attempts or the trace ID.
+
+### Review of the 4.0.1 tarball (2026-03-09)
+
+**Fixed**
+
+- HttpTransport claimed GraphQL support, so GraphqlTransport could be
+  bypassed depending on registration order.
+- HttpTransport reported the first status of a redirect chain instead of
+  the last.
+- CircuitBreakerInterceptor did not reset its failure count in half-open,
+  so one failure after the cooldown reopened it.
+- `ServiceClient::connect()` bypassed the interceptor pipeline.
+
+**Changed**
+
+- RetryInterceptor caught `\Throwable` with a transient-error filter
+  (narrowed again in the conformance pass, above).
+- `ServiceConfiguration::$defaultTimeoutSeconds` was applied to requests
+  without a timeout.
+
+**Removed**
+
+- The unused `CallPattern` enum, the `$halfOpenSuccessRatio` parameter of
+  CircuitBreakerInterceptor and a buffer SseTransport never read.
+
+### 4.0.0 (tarball, 2026-03-09)
+
+The first version: a service client with three call patterns, eight
+contracts, five transports, seven interceptors, four bridges and a map
+resolver.
+
+[Unreleased]: https://github.com/KaririCode-PHP/service-client/compare/v4.0.1...HEAD
+[4.0.1]: https://github.com/KaririCode-PHP/service-client/releases/tag/v4.0.1
