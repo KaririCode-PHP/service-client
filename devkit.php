@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 // KaririCode Devkit (kcode) installs the toolchain into .kcode/ and runs it
-// with the configs committed at the root (ADR-009). Versions are exact,
+// with the configs committed at the root (ADR-005). Versions are exact,
 // so every run uses the toolchain the gates were last verified with (§32).
 return [
     'root_configs' => true,

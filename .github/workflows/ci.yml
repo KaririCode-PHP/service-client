@@ -1,5 +1,5 @@
 # Quality gates of Spec V4.3.3 §29.1 and the supply chain of §32, through
-# KaririCode Devkit with the root configs (ADR-009). Actions are pinned by
+# KaririCode Devkit with the root configs (ADR-005). Actions are pinned by
 # commit SHA, with the release each pin resolves to in a comment; kcode is
 # pinned by version and SHA-256, and devkit.php pins the tools it installs.
 name: CI
