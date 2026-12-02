@@ -63,7 +63,7 @@ with a test:
 | Retries repeat only what is safe | `RetryInterceptorTest::testRepeatsOnlyWhatIsSafeToRepeat` |
 | Secrets stay out of stack traces | `AuthInterceptorTest::testSecretsStayOutOfStackTraces` |
 | Messages cannot forge log lines | `ExceptionTest::testQuotedNamesCannotForgeALogLine` |
-| No secrets committed | `tools/secret-scan.php` and its self-test |
+| No secrets committed | `kcode secret:scan` and its self-test |
 
 ## Supply Chain
 

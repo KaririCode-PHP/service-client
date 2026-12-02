@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — V4.0.1
+Accepted; amended 2026-12-02 (KaririCode Devkit 1.3.1) — V4.0.1
 
 ## Date
 
@@ -31,7 +31,7 @@ sets `'root_configs' => true`.
 - KaririCode Devkit 1.2.2 (`kcode init`, `kcode test`, `kcode run`).
 - kariricode/configurator ADR-009, kariricode/runtime ADR-007 and
   kariricode/dotenv ADR-009: the same move, with the shared
-  `tools/complexity.php`, `tools/sbom.php` and secret scan.
+  `kcode complexity`, `kcode sbom` and secret scan.
 
 ## Decision
 
@@ -44,7 +44,7 @@ sets `'root_configs' => true`.
 | Style | none | PER Coding Style 3.0 (`@PER-CS3.0`), the version php-cs-fixer implements of the 3.1 the Spec pins (E-046), on `src`, `tests` and `tools` |
 | PHPStan | none | level max on `src` and `tests`, with the strict, PHPUnit and cognitive rules |
 | Psalm | none | error level 1 on `src`, no baseline, no suppression, `#[\Override]` required |
-| Complexity | none | `tools/complexity.php` over `src`, with an empty baseline |
+| Complexity | none | `kcode complexity` over `src`, with an empty baseline |
 | Mutation testing | none | `composer mutation` through kcode: MSI ≥ 80 and covered MSI ≥ 80 |
 | `composer security` | none | `composer validate --strict`, the audit of the runtime lock and of `.kcode/composer.lock`, the secret scan and its self-test |
 | CI | none | the gates on PHP 8.4 with pcov, kcode pinned by version and SHA-256, actions by commit SHA; the suites on PHP 8.5 with the lowest versions the constraints allow; dependency review on pull requests |
@@ -66,6 +66,13 @@ The conformance suite exempts from the named-arguments rule (§30) the
 calls of a callable the application supplies — the gRPC invoker, the
 span and metric recorders — whose parameter names the package cannot
 know.
+
+Amended 2026-12-02: the complexity check, the secret scan and the SBOM
+run from KaririCode Devkit 1.3.1 (`kcode complexity`, `kcode secret:scan`,
+`kcode sbom`), which ships them since 1.3.0. The copies in `tools/` are
+gone, `tools/complexity-baseline.json` lists the accepted breaches, CI
+pins kcode 1.3.1 by version and SHA-256, and the tool versions pinned in
+`devkit.php` do not change.
 
 ## Consequences
 
@@ -95,6 +102,6 @@ know.
 ## References
 
 - KaririCode Specification V4.3.3 §13, §19, §24, §25, §29, §30, §31, §32; errata E-045, E-046.
-- KaririCode Devkit 1.2.2: https://github.com/KaririCode-PHP/devkit/releases/tag/v1.2.2
+- KaririCode Devkit 1.3.1: https://github.com/KaririCode-PHP/devkit/releases/tag/v1.3.1
 - kariricode/configurator ADR-009, kariricode/runtime ADR-007.
 - ADR-006, ADR-008, ADR-009.
