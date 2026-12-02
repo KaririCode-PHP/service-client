@@ -31,7 +31,7 @@ sets `'root_configs' => true`.
 - KaririCode Devkit 1.2.2 (`kcode init`, `kcode test`, `kcode run`).
 - kariricode/configurator ADR-009, kariricode/runtime ADR-007 and
   kariricode/dotenv ADR-009: the same move, with the shared
-  `kcode complexity`, `kcode sbom` and secret scan.
+  `tools/complexity.php`, `tools/sbom.php` and secret scan.
 
 ## Decision
 
