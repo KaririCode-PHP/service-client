@@ -41,7 +41,7 @@ sets `'root_configs' => true`.
 | Tools | none | `devkit.php`: PHPUnit 11.5.56, PHPStan 2.3.7 with phpstan-strict-rules 2.1.2, phpstan-phpunit 2.1.4 and tomasvotruba/cognitive-complexity 1.2.0, Psalm 6.19.1, PHP-CS-Fixer 3.95.27, Infection 0.35.5 |
 | `composer.lock` | none | committed, resolved from Packagist with a clean Composer home; `export-ignore` |
 | Suites | one | unit, integration (the transports against PHP's built-in web server, started by the tests) and conformance; warnings, notices, deprecations and risky tests fail |
-| Style | none | PER Coding Style 3.0 (`@PER-CS3.0`), the version php-cs-fixer implements of the 3.1 the Spec pins (E-046), on `src`, `tests` and `tools` |
+| Style | none | PER Coding Style 3.0 (`@PER-CS3.0`), the version php-cs-fixer implements of the 3.1 the Spec pins (E-046), on `src` and `tests` |
 | PHPStan | none | level max on `src` and `tests`, with the strict, PHPUnit and cognitive rules |
 | Psalm | none | error level 1 on `src`, no baseline, no suppression, `#[\Override]` required |
 | Complexity | none | `kcode complexity` over `src`, with an empty baseline |
