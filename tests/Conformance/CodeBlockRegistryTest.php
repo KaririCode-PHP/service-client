@@ -33,8 +33,8 @@ final class CodeBlockRegistryTest extends TestCase
     }
 
     /**
-     * The installed registry may predate the claim (QD-V433 open items):
-     * the block is then free, and once listed it belongs to this package.
+     * The registry lists the block and the prefix as this package's claim,
+     * from kariricode/exception 2.0.3 on, and no other row overlaps them.
      */
     #[Test]
     public function theRegistryLeavesTheBlockToThisPackage(): void
@@ -42,6 +42,7 @@ final class CodeBlockRegistryTest extends TestCase
         $registry = file(self::REGISTRY, FILE_IGNORE_NEW_LINES);
         self::assertIsArray($registry);
         $rows = 0;
+        $claims = 0;
 
         foreach ($registry as $line) {
             if (preg_match('/\A\| (\d{4})–(\d{4}) \| ([A-Z0-9—]+) \| ([^|]+?) \| (released|claimed|proposed|reserved) \|/u', $line, $row) !== 1) {
@@ -54,6 +55,8 @@ final class CodeBlockRegistryTest extends TestCase
 
             if ($ours) {
                 self::assertSame([(string) self::FIRST, (string) self::LAST, 'SC'], [$row[1], $row[2], $row[3]], $line);
+                self::assertContains($row[5], ['claimed', 'released'], $line);
+                ++$claims;
             }
 
             self::assertFalse($overlaps && !$ours, 'block taken by ' . $row[4]);
@@ -61,6 +64,7 @@ final class CodeBlockRegistryTest extends TestCase
         }
 
         self::assertGreaterThan(30, $rows, 'the registry table was read');
+        self::assertSame(1, $claims, 'the registry lists the block for kariricode/service-client');
     }
 
     #[Test]

@@ -19,7 +19,7 @@ conformance pass of 2026-11-28 to KaririCode Specification V4.3.3.
 
 **Breaking**
 
-- Requires `kariricode/contract` ^2.11 and `kariricode/exception` ^2.0.2;
+- Requires `kariricode/contract` ^2.11 and `kariricode/exception` ^2.0.3;
   `composer.lock` is committed and `extra.arfa` became `extra.kariricode`
   (ADR-005).
 - Every exception carries a code from block 6400–6499 under the prefix SC

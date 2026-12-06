@@ -2,7 +2,7 @@
 
 - **Status: PASS** (automated gates)
 - **Date:** 2026-11-28
-- **Component:** kariricode/service-client 4.0.1; kariricode/contract ^2.11 (2.12.1 locked); kariricode/exception ^2.0.2 (2.0.2 locked)
+- **Component:** kariricode/service-client 4.0.1; kariricode/contract ^2.11 (2.12.1 locked); kariricode/exception ^2.0.3 (2.0.3 locked)
 - **Standards:** KaririCode Spec V4.3.3 §29 (gates) and §32 (supply chain); ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2
 - **Authors:** Walmir Silva <walmir.silva@kariricode.org>
 
@@ -59,7 +59,7 @@ line without a colon, and `stream_get_contents()` returning false.
 | Toolchain | KaririCode Devkit 1.2.2 with the root configs (ADR-005): PHPUnit 11.5.56, PHPStan 2.3.7 with phpstan-strict-rules 2.1.2 and phpstan-phpunit 2.1.4, Psalm 6.19.1, PHP-CS-Fixer 3.95.27, Infection 0.35.5, tomasvotruba/cognitive-complexity 1.2.0 |
 | Lock | `composer.lock` resolved from Packagist with a clean Composer home; no path repository |
 | `extra.kariricode` (gate G4, errata E-044) | `arfa` 1.3 level 1, `asvs` 5.0 level 2, `spec` 4.3.3, `error-code-range` SC 6400–6499 |
-| Error codes | `ScCode`, 17 codes in 6401–6491, prefix SC; the installed kariricode/exception 2.0.2 lists 6400–6499 as proposed for this package, and its main records the claim (§8) |
+| Error codes | `ScCode`, 17 codes in 6401–6491, prefix SC; the installed kariricode/exception 2.0.3, the lowest version allowed, lists the block as claimed, with its codes (§8) |
 
 ## 3. Conformance Rules (§29.2)
 
@@ -180,6 +180,6 @@ by file:
 | # | Item | Closes when |
 |---|---|---|
 | 1 | G3: independent review for P0 findings | a second reviewer signs off |
-| 2 | CODE-BLOCKS.md on kariricode/exception's main records SC 6400–6499 as claimed; the installed 2.0.2 lists it as proposed | a kariricode/exception release ships it |
+| 2 | Closed 2026-12-06: kariricode/exception 2.0.3 lists SC 6400–6499 as claimed, with its codes; `composer.json` requires ^2.0.3, the lock holds 2.0.3, and `CodeBlockRegistryTest` requires the claim (the runs cited above used 2.0.2) | closed |
 | 3 | gRPC streaming and bidirectional transports, and a WebSocket implementation, are left to the application (GrpcTransport is unary; WebSocketTransport takes a factory) | a transport package provides them |
 | 4 | Escaped mutants (§7) | each is killed by a test or stays documented as equivalent |

@@ -31,7 +31,7 @@
     "require": {
         "php": "^8.4",
         "kariricode/contract": "^2.11",
-        "kariricode/exception": "^2.0.2"
+        "kariricode/exception": "^2.0.3"
     },
     "suggest": {
         "kariricode/circuit-breaker": "A Resilience\\CircuitBreaker of kariricode/contract for CircuitBreakerBridge",
