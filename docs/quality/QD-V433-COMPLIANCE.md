@@ -97,8 +97,8 @@ CONTRIBUTING.md, the ADRs, the SPEC, this record and the sources cite
 Spec V4.3.3. CHANGELOG.md keeps the record of the tarball's own review.
 
 `CodeBlockRegistryTest` checks that `ScCode` is a valid code table, that
-the installed CODE-BLOCKS.md leaves 6400–6499 and the prefix SC to this
-package (and, where it lists the block, that the row matches), and the
+the installed CODE-BLOCKS.md lists 6400–6499 under SC for this package,
+as claimed or released, with no other row overlapping it, and the
 documented sub-ranges.
 
 ## 4. Error Model (§8)
