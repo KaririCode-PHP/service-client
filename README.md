@@ -1,18 +1,40 @@
 # KaririCode Service Client
 
 [![CI](https://github.com/KaririCode-PHP/service-client/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/service-client/actions/workflows/ci.yml)
-![PHP 8.4+](https://img.shields.io/badge/PHP-8.4%2B-777BB4)
-![ARFA 1.3 level 1](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)
-![License MIT](https://img.shields.io/badge/license-MIT-green)
+[![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4)](composer.json)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
+[![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
+
+Outbound service calls over HTTP, GraphQL, gRPC, SSE and WebSocket, through an interceptor pipeline.
 
 A protocol-agnostic client for outbound service calls, the mirror of the
 KaririCode router: code names a service ("payments"), a resolver finds
 where it lives, one interceptor pipeline adds retries, circuit breaking,
 credentials, tracing and logging, and the endpoint's protocol picks the
 transport — HTTP, GraphQL, gRPC, Server-Sent Events or WebSocket.
-Part of the KaririCode Framework; Spec V4.3.3, ARFA 1.3 level 1.
 
-## 1. Features
+## Contents
+
+- [Features](#features)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Call patterns](#call-patterns)
+- [Interceptors](#interceptors)
+- [Transports](#transports)
+- [Bridges](#bridges)
+- [Architecture](#architecture)
+- [Errors](#errors)
+- [Conformance](#conformance)
+- [Development](#development)
+- [Documentation](#documentation)
+- [Security](#security)
+- [Contributing](#contributing)
+- [Changelog](#changelog)
+- [License](#license)
+
+## Features
 
 - Three call patterns: `call()` (unary), `stream()` (server streaming),
   `connect()` (a bidirectional channel).
@@ -30,16 +52,18 @@ Part of the KaririCode Framework; Spec V4.3.3, ARFA 1.3 level 1.
   credentials to another origin, error messages without URLs, coded
   exceptions (SC 6400–6499).
 
-## 2. Installation
+## Requirements
+
+PHP 8.4 or later. Runtime dependencies: `kariricode/contract` (interfaces
+only) and `kariricode/exception`.
+
+## Installation
 
 ```bash
 composer require kariricode/service-client
 ```
 
-PHP 8.4 or later. Runtime dependencies: `kariricode/contract` (interfaces
-only) and `kariricode/exception`.
-
-## 3. Quick Start
+## Usage
 
 ```php
 use KaririCode\ServiceClient\Core\{MapServiceResolver, ServiceClientFactory, ServiceConfiguration, TransportRegistry};
@@ -82,7 +106,7 @@ Credentials belong to the service they authenticate: register
 `AuthInterceptor` in that service's `ServiceConfiguration`, not as a
 global interceptor, or every service receives them.
 
-## 4. Call Patterns
+## Call patterns
 
 ```php
 // Unary: HTTP, GraphQL, gRPC
@@ -110,7 +134,7 @@ try {
 The endpoint's protocol picks the transport. 4xx and 5xx statuses are
 responses, not exceptions; a 3xx is returned, never followed.
 
-## 5. Interceptors
+## Interceptors
 
 Global interceptors run first, in the order they were added, then the
 service's; each wraps the rest of the chain.
@@ -132,7 +156,7 @@ capped at `maxDelayMs`, less a random share of up to `jitter` of it.
 new RetryInterceptor(maxAttempts: 4, backoff: new Backoff(baseDelayMs: 100, maxDelayMs: 2_000, jitter: 1.0));
 ```
 
-## 6. Transports
+## Transports
 
 | Transport | Protocol | Notes |
 |---|---|---|
@@ -150,7 +174,7 @@ $transports->registerTransport(new GrpcTransport(
 ));
 ```
 
-## 7. Bridges
+## Bridges
 
 | Bridge | Takes | Behaviour |
 |---|---|---|
@@ -158,7 +182,19 @@ $transports->registerTransport(new GrpcTransport(
 | `RateLimiterBridge` | `KaririCode\Contract\Resilience\RateLimiter` (kariricode/rate-limiter) | a denied call is not sent: the caller gets a 429 with Retry-After |
 | `ObservabilityBridge` | two callbacks | reports a span per call and the duration or error metrics |
 
-## 8. Errors
+## Architecture
+
+```
+ServiceClient::call(request)
+  ├── ServiceConfiguration endpoint, or ServiceResolver → ServiceEndpoint
+  ├── InterceptorPipeline: global interceptors, then the service's
+  └── TransportRegistry → the transport of the endpoint's protocol
+```
+
+ADRs in [docs/adr](docs/adr), the component specification in
+[docs/spec/SPEC-001-service-client.md](docs/spec/SPEC-001-service-client.md).
+
+## Errors
 
 Every exception implements `ServiceClientException` and carries an
 `ScCode`; messages start with `[SC_<code>]` and never hold header
@@ -174,27 +210,20 @@ values, payloads, bodies or URLs.
 
 `UpstreamErrorException` (6423) only travels inside `CircuitBreakerBridge`.
 
-## 9. Security
+## Conformance
 
-Header names and values, methods and paths are validated, so input
-cannot inject a header or a request line; redirects are not followed,
-so credentials never reach another origin; TLS peers are verified;
-secrets are `#[\SensitiveParameter]`. See [SECURITY.md](SECURITY.md) for
-the threat model.
+| Standard | Declared in `composer.json` |
+|---|---|
+| KaririCode Specification | V4.3.3 |
+| ARFA | 1.3, level 1 |
+| OWASP ASVS | 5.0, level 2 |
+| Error codes | SC 6400–6499 |
 
-## 10. Architecture
+The ASVS 5.0 requirements, one by one, with the tests behind them:
+[SECURITY.md](SECURITY.md#asvs-50-requirement-map). The quality gates and their
+latest results: [QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md).
 
-```
-ServiceClient::call(request)
-  ├── ServiceConfiguration endpoint, or ServiceResolver → ServiceEndpoint
-  ├── InterceptorPipeline: global interceptors, then the service's
-  └── TransportRegistry → the transport of the endpoint's protocol
-```
-
-ADRs in [docs/adr](docs/adr), the component specification in
-[docs/spec/SPEC-001-service-client.md](docs/spec/SPEC-001-service-client.md).
-
-## 11. Quality
+## Development
 
 The gates of KaririCode Specification V4.3.3 §29.1 run through
 KaririCode Devkit (`composer check`, `composer security`): PHPStan level
@@ -212,6 +241,35 @@ composer security    # validate, audit of both locks, secret scan
 composer sbom        # CycloneDX 1.5 to sbom.cdx.json
 ```
 
-## 12. License
+## Documentation
 
-MIT © Walmir Silva. See [LICENSE](LICENSE).
+- [SPEC-001: KaririCode\ServiceClient 4.0](docs/spec/SPEC-001-service-client.md)
+- [Architecture decision records](docs/adr) (9)
+- [QD-V433-COMPLIANCE: kariricode/service-client 4.0.1](docs/quality/QD-V433-COMPLIANCE.md)
+- [KaririCode\ServiceClient — Documentation](docs/README.md)
+
+## Security
+
+Header names and values, methods and paths are validated, so input
+cannot inject a header or a request line; redirects are not followed,
+so credentials never reach another origin; TLS peers are verified;
+secrets are `#[\SensitiveParameter]`. See [SECURITY.md](SECURITY.md) for
+the threat model.
+
+Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes;
+please do not open a public issue.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the setup and the code rules.
+Questions and bug reports go to
+[GitHub issues](https://github.com/KaririCode-PHP/service-client/issues); pull
+requests must pass `composer check`.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE) © Walmir Silva
