@@ -48,22 +48,28 @@ application ─► ServiceRequest (validated) ─► interceptors ─► transpo
 | A malformed or hostile response | Bodies are returned as strings; `json()` decodes with a depth limit and throws ResponseException (6430) on invalid JSON; SSE is parsed per the standard, and a non-event-stream response fails | The application interprets the data it receives | V1 Encoding and Sanitization |
 | An endpoint that changes the URL's authority | `ServiceEndpoint` accepts only host names and IP addresses, ports 1–65535 and plain base paths | Endpoints come from the application's configuration or resolver | V13 Configuration |
 
-## ASVS 5.0
+## ASVS 5.0 requirement map
 
-Level 2 is the target. The controls above map to these requirements, each
-with a test:
+The target is level 2 (`extra.kariricode.asvs`). ASVS verifies applications, so each
+row names what the package does toward a requirement and what stays with the
+application; the threat model above gives the reasoning. Requirement texts:
+[OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0).
 
-| Control | Test |
-|---|---|
-| Header names and values are validated, without echoing the value | `ServiceRequestTest::testRejectsHeadersThatCouldInjectALine`, `AuthInterceptorTest::testACredentialWithALineBreakIsRejectedWithoutBeingEchoed` |
-| Methods and paths are validated before connecting | `Unit\Transport\HttpTransportTest` |
-| Redirects are returned, not followed | `Integration\HttpTransportTest::testARedirectIsReturnedNotFollowed` |
-| Failures do not repeat the URL | `Unit\Transport\HttpTransportTest::testARefusedConnectionNamesTheCauseButNotTheUrl` |
-| Timeouts and size limits | `Integration\HttpTransportTest`, `Integration\SseTransportTest` |
-| Retries repeat only what is safe | `RetryInterceptorTest::testRepeatsOnlyWhatIsSafeToRepeat` |
-| Secrets stay out of stack traces | `AuthInterceptorTest::testSecretsStayOutOfStackTraces` |
-| Messages cannot forge log lines | `ExceptionTest::testQuotedNamesCannotForgeALogLine` |
-| No secrets committed | `kcode secret:scan` and its self-test |
+| Requirement | Level | What the package does | Left to the application | Evidence |
+|---|---|---|---|---|
+| V1.3.3 data for a dangerous context | 2 | header names must be tokens and values free of control characters; methods must be tokens and paths free of spaces and controls, all before connecting (6470–6472) | validate what goes into header values | `ServiceRequestTest::testRejectsHeadersThatCouldInjectALine`, `AuthInterceptorTest::testACredentialWithALineBreakIsRejectedWithoutBeingEchoed`, `testAMethodThatIsNotATokenIsRejectedBeforeConnecting`, `testAPathWithControlCharactersOrSpacesIsRejected` |
+| V12.3.1, V12.3.3 encrypted outbound connections | 2 | endpoints default to TLS | leave `tls: true` on every endpoint | `ServiceEndpoint` |
+| V12.3.2 certificate validation | 2 | the stream context sets `verify_peer` and `verify_peer_name` | keep verification on in php.ini | `HttpStream` (stream context) |
+| V13.2.1 authenticated backend calls | 2 | `AuthInterceptor` adds credentials per service, from a `CredentialProvider` or `TokenSource` | register it per service, never globally | `testFromProviderAsksForTheEndpointsCredentials` |
+| V13.2.4 outbound allowlist | 2 | requests go to the endpoints the configuration or resolver names; `ServiceEndpoint` accepts host names, IP addresses, ports 1–65535 and plain base paths, and a request path is always joined after a `/`, so it cannot change the authority | build endpoints from configuration, never from request data | `testARequestWithoutAnEndpointMustGoThroughTheClient`, `ServiceEndpoint` |
+| V15.2.2 resource-demanding functionality | 2 | every wait has a read timeout (30 s by default) and bodies over `maxResponseBytes` (16 MiB) are refused; circuit breakers and rate limiters keep a failing service from tying up workers | set timeouts per service; keep `maxResponseBytes` near the largest body expected | `testASlowAnswerTimesOut`, `testABodyThatStallsTimesOut`, `testABodyOverTheLimitIsRefused`, `testCircuitsAreKeptPerService` |
+| V15.3.2 redirects | 2 | redirects are returned, not followed (`follow_location` 0), so credentials never travel to another origin | follow a redirect only after checking its target | `Integration\HttpTransportTest::testARedirectIsReturnedNotFollowed` |
+| V16.2.5 sensitive data in logs | 2 | messages name services, headers, methods and statuses, never header values, payloads, bodies or URLs; `LoggingInterceptor` logs no headers or bodies; tokens, keys and passwords are `#[\SensitiveParameter]` | do not log request headers, payloads or response bodies | `testARefusedConnectionNamesTheCauseButNotTheUrl`, `testSecretsStayOutOfStackTraces`, `testJsonRejectsAnInvalidBodyWithoutRepeatingIt` |
+| V16.4.1 log injection | 2 | names in messages are quoted with control characters neutralised | — | `ExceptionTest::testQuotedNamesCannotForgeALogLine` |
+| V16.5.2 external resource failures | 2 | `CircuitBreakerInterceptor` (or the contract bridge) rejects calls while a service fails; retries repeat a possibly processed request only for idempotent methods or with an `Idempotency-Key` | send `Idempotency-Key` only to services that honour it | `testARejectionBecomesCircuitOpenForTheService`, `RetryInterceptorTest::testRepeatsOnlyWhatIsSafeToRepeat`, `testATimeoutOfAPostIsNotRepeated` |
+| V15.1.2 SBOM | 2 | `composer.lock` committed; `composer sbom` writes CycloneDX 1.5; `composer security` audits both locks (see Supply Chain) | keep the application's own inventory | CI, `composer sbom` |
+
+No secrets are committed: `kcode secret:scan` and its self-test run in CI.
 
 ## Supply Chain
 
