@@ -26,6 +26,7 @@ transport — HTTP, GraphQL, gRPC, Server-Sent Events or WebSocket.
 - [Transports](#transports)
 - [Bridges](#bridges)
 - [Architecture](#architecture)
+- [Limits](#limits)
 - [Errors](#errors)
 - [Conformance](#conformance)
 - [Compatibility](#compatibility)
@@ -199,6 +200,13 @@ ServiceClient::call(request)
 
 ADRs in [docs/adr](docs/adr), the component specification in
 [docs/spec/SPEC-001-service-client.md](docs/spec/SPEC-001-service-client.md).
+
+## Limits
+
+- Retries repeat 429 and 503 for any request, and 500, 502, 504 and connection failures only for idempotent methods or requests with an Idempotency-Key; anything else fails at once ([ADR-009](docs/adr/ADR-009-retry-only-what-is-safe-to-repeat.md)).
+- Tracing sends `traceparent` only: `tracestate` is not propagated ([ADR-007](docs/adr/ADR-007-resilience-and-auth-on-contracts.md)).
+- No interceptor caches responses ([ADR-004](docs/adr/ADR-004-immutable-request-response.md)).
+- A call the rate limiter denies is not sent and does not wait: the caller gets a 429 at once ([ADR-007](docs/adr/ADR-007-resilience-and-auth-on-contracts.md)).
 
 ## Errors
 
