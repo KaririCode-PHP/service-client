@@ -67,6 +67,7 @@ composer require kariricode/service-client
 ## Usage
 
 ```php
+// illustrative — calls the payments and catalog services over the network
 use KaririCode\ServiceClient\Core\{MapServiceResolver, ServiceClientFactory, ServiceConfiguration, TransportRegistry};
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Interceptor\{AuthInterceptor, RetryInterceptor, TimeoutInterceptor, TracingInterceptor};
@@ -110,6 +111,7 @@ global interceptor, or every service receives them.
 ## Call patterns
 
 ```php
+// illustrative — needs a client wired to live services, as above
 // Unary: HTTP, GraphQL, gRPC
 $client->call(ServiceRequest::http('catalog', 'GET', '/products?page=2'));
 $client->call(ServiceRequest::graphql('catalog', 'query($id: ID!) { product(id: $id) { name } }', ['id' => '42']));
@@ -154,6 +156,7 @@ Retry delays come from a `Backoff` value: `baseDelayMs × multiplier^(n−1)`,
 capped at `maxDelayMs`, less a random share of up to `jitter` of it.
 
 ```php
+// illustrative — an interceptor to pass to configureService()
 new RetryInterceptor(maxAttempts: 4, backoff: new Backoff(baseDelayMs: 100, maxDelayMs: 2_000, jitter: 1.0));
 ```
 
@@ -168,6 +171,7 @@ new RetryInterceptor(maxAttempts: 4, backoff: new Backoff(baseDelayMs: 100, maxD
 | `WebSocketTransport` | WebSocket | Opens channels through your factory (Amp, Ratchet, Swoole) |
 
 ```php
+// illustrative — needs your gRPC stubs
 $transports->registerTransport(new GraphqlTransport(new HttpTransport()));
 $transports->registerTransport(new GrpcTransport(
     static fn(string $target, string $method, mixed $message, array $metadata): array
