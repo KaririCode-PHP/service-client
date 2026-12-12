@@ -35,6 +35,8 @@ use KaririCode\ServiceClient\Exception\ConfigurationException;
  * References: ADR-001, ADR-002.
  *
  * @see https://github.com/KaririCode-PHP/service-client/blob/main/docs/adr/ADR-002-protocol-enum.md
+ *
+ * @api
  */
 final class TransportRegistry
 {

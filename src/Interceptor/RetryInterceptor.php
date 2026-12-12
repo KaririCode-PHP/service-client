@@ -48,6 +48,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * "Exponential Backoff And Jitter" (2015).
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-9.2.2
+ *
+ * @api
  */
 final readonly class RetryInterceptor implements Interceptor
 {

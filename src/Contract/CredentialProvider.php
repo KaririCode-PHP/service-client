@@ -30,6 +30,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
  * References: ADR-001; OWASP ASVS 5.0 V13 (configuration and secrets).
  *
  * @see https://owasp.org/www-project-application-security-verification-standard/
+ *
+ * @api
  */
 interface CredentialProvider
 {

@@ -35,6 +35,8 @@ use KaririCode\ServiceClient\Exception\ConfigurationException;
  * names). ARFA 1.3 P2: immutable values.
  *
  * @see https://www.rfc-editor.org/rfc/rfc3986#section-3.2
+ *
+ * @api
  */
 final readonly class ServiceEndpoint
 {

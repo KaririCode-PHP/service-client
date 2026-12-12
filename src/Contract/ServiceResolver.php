@@ -32,6 +32,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
  * (client-side service discovery).
  *
  * @see https://microservices.io/patterns/client-side-discovery.html
+ *
+ * @api
  */
 interface ServiceResolver
 {

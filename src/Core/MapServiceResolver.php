@@ -32,6 +32,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
  * References: ADR-001; Richardson, Microservices Patterns, ch. 3.
  *
  * @see https://microservices.io/patterns/client-side-discovery.html
+ *
+ * @api
  */
 final class MapServiceResolver implements ServiceResolver
 {

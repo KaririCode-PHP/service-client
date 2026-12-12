@@ -42,6 +42,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * Nygard, Release It! (2nd ed.), ch. 5.
  *
  * @see https://martinfowler.com/bliki/CircuitBreaker.html
+ *
+ * @api
  */
 final readonly class CircuitBreakerBridge implements Interceptor
 {

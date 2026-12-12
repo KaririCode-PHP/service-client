@@ -40,6 +40,8 @@ use KaririCode\ServiceClient\Exception\RequestException;
  * immutable values.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-5.5
+ *
+ * @api
  */
 final readonly class ServiceRequest
 {

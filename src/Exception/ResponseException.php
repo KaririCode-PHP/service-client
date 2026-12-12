@@ -33,6 +33,8 @@ use KaririCode\Exception\ProtocolException as ProtocolBase;
  * References: ADR-006; Spec V4.3.3 §8.4 (Protocol family); RFC 8259.
  *
  * @see https://www.rfc-editor.org/rfc/rfc8259
+ *
+ * @api
  */
 final class ResponseException extends ProtocolBase implements ServiceClientException
 {

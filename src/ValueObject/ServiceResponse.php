@@ -33,6 +33,8 @@ use KaririCode\ServiceClient\Exception\ResponseException;
  * ARFA 1.3 P2: immutable values.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-15
+ *
+ * @api
  */
 final readonly class ServiceResponse
 {

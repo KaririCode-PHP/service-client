@@ -38,6 +38,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * References: ADR-001; gRPC "Interceptors" (stream interceptors).
  *
  * @see https://grpc.io/docs/guides/interceptors/
+ *
+ * @api
  */
 interface StreamInterceptor
 {

@@ -37,6 +37,8 @@ use KaririCode\Exception\RuntimeException as RuntimeBase;
  * 9110 §10.2.3 (Retry-After).
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-10.2.3
+ *
+ * @api
  */
 final class CircuitOpenException extends RuntimeBase implements ServiceClientException, CallNotPermittedException
 {

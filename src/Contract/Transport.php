@@ -36,6 +36,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * core, protocol-specific edges.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110
+ *
+ * @api
  */
 interface Transport
 {

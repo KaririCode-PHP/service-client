@@ -35,6 +35,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * References: ADR-007; W3C Trace Context Level 1 §3.2 (traceparent).
  *
  * @see https://www.w3.org/TR/trace-context/#traceparent-header
+ *
+ * @api
  */
 final readonly class TracingInterceptor implements Interceptor
 {

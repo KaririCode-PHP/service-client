@@ -38,6 +38,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * inheritance.
  *
  * @see https://grpc.io/docs/guides/interceptors/
+ *
+ * @api
  */
 interface Interceptor
 {

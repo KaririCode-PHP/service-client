@@ -27,6 +27,8 @@ namespace KaririCode\ServiceClient\Enum;
  * References: ADR-002. ARFA 1.3 E-003: pure enums.
  *
  * @see https://www.php.net/manual/en/language.enumerations.basics.php
+ *
+ * @api
  */
 enum Protocol
 {

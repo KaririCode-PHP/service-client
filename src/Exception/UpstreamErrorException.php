@@ -36,6 +36,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * Release It! (2nd ed.), ch. 5.
  *
  * @see https://martinfowler.com/bliki/CircuitBreaker.html
+ *
+ * @api
  */
 final class UpstreamErrorException extends RuntimeBase implements ServiceClientException
 {

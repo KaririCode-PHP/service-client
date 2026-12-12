@@ -37,6 +37,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * RPC spans.
  *
  * @see https://opentelemetry.io/docs/specs/semconv/rpc/
+ *
+ * @api
  */
 final readonly class ObservabilityBridge implements Interceptor
 {

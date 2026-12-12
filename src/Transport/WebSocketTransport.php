@@ -35,6 +35,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceRequest;
  * References: ADR-002; RFC 6455.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455
+ *
+ * @api
  */
 final readonly class WebSocketTransport implements BidirectionalTransport
 {

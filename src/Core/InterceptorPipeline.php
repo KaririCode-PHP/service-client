@@ -36,6 +36,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * References: ADR-001; gRPC "Interceptors". ARFA 1.3 P3: composition.
  *
  * @see https://grpc.io/docs/guides/interceptors/
+ *
+ * @api
  */
 final readonly class InterceptorPipeline
 {

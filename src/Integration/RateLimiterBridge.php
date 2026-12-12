@@ -34,6 +34,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * 6585 §4 (429); RFC 9110 §10.2.3 (Retry-After).
  *
  * @see https://www.rfc-editor.org/rfc/rfc6585#section-4
+ *
+ * @api
  */
 final readonly class RateLimiterBridge implements Interceptor
 {

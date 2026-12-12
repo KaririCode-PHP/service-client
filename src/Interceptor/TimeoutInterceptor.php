@@ -32,6 +32,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * References: ADR-001; Nygard, Release It! (2nd ed.), ch. 5 "Timeouts".
  *
  * @see https://www.php.net/manual/en/context.http.php#context.http.timeout
+ *
+ * @api
  */
 final readonly class TimeoutInterceptor implements Interceptor
 {

@@ -36,6 +36,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * ed.), §5.4.2 "token bucket".
  *
  * @see https://en.wikipedia.org/wiki/Token_bucket
+ *
+ * @api
  */
 final class RateLimitInterceptor implements Interceptor
 {

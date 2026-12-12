@@ -29,6 +29,8 @@ namespace KaririCode\ServiceClient\ValueObject;
  * values.
  *
  * @see https://www.w3.org/TR/trace-context/#traceparent-header
+ *
+ * @api
  */
 final readonly class CallResult
 {
