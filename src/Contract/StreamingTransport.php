@@ -36,6 +36,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * References: ADR-001, ADR-008; WHATWG HTML §9.2 (server-sent events).
  *
  * @see https://html.spec.whatwg.org/multipage/server-sent-events.html
+ *
+ * @api
  */
 interface StreamingTransport
 {

@@ -39,6 +39,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * manual, "HTTP context options".
  *
  * @see https://www.php.net/manual/en/context.http.php
+ *
+ * @api
  */
 final readonly class HttpTransport implements Transport
 {

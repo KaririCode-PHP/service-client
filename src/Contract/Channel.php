@@ -38,6 +38,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * References: ADR-001; RFC 6455 §5 (data framing).
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455#section-5
+ *
+ * @api
  */
 interface Channel
 {

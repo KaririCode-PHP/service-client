@@ -33,6 +33,8 @@ namespace KaririCode\ServiceClient\Contract;
  * (the WWW-Authenticate response to an invalid token).
  *
  * @see https://www.rfc-editor.org/rfc/rfc6750#section-3
+ *
+ * @api
  */
 interface TokenSource
 {

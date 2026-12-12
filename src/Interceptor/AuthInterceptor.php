@@ -43,6 +43,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * 9110 §11 (authentication). OWASP ASVS 5.0 V13.
  *
  * @see https://www.rfc-editor.org/rfc/rfc6750
+ *
+ * @api
  */
 final readonly class AuthInterceptor implements Interceptor
 {

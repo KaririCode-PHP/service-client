@@ -33,6 +33,8 @@ use KaririCode\ServiceClient\Exception\ConfigurationException;
  * Architecture Blog (2015).
  *
  * @see https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
+ *
+ * @api
  */
 final readonly class Backoff
 {

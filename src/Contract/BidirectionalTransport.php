@@ -33,6 +33,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceRequest;
  * References: ADR-001; RFC 6455 (WebSocket).
  *
  * @see https://www.rfc-editor.org/rfc/rfc6455
+ *
+ * @api
  */
 interface BidirectionalTransport
 {

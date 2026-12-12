@@ -36,6 +36,8 @@ use KaririCode\Exception\ValidationException as ValidationBase;
  * 9110 §5.1, §5.5, §9.1; CWE-113.
  *
  * @see https://www.rfc-editor.org/rfc/rfc9110#section-5.5
+ *
+ * @api
  */
 final class RequestException extends ValidationBase implements ServiceClientException
 {

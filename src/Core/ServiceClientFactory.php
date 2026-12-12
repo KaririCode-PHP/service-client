@@ -37,6 +37,8 @@ use KaririCode\ServiceClient\Contract\StreamInterceptor;
  * References: ADR-001; Gamma et al., Design Patterns, "Builder".
  *
  * @see https://github.com/KaririCode-PHP/service-client/blob/main/docs/adr/ADR-001-interceptor-pipeline.md
+ *
+ * @api
  */
 final class ServiceClientFactory
 {

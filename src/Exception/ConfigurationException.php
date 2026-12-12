@@ -35,6 +35,8 @@ use KaririCode\ServiceClient\Enum\Protocol;
  * P5: coded failures.
  *
  * @see https://github.com/KaririCode-PHP/exception/blob/main/README.md
+ *
+ * @api
  */
 final class ConfigurationException extends ConfigurationBase implements ServiceClientException
 {

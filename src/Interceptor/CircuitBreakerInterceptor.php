@@ -43,6 +43,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * Breaker"; Fowler, "CircuitBreaker" (2014).
  *
  * @see https://martinfowler.com/bliki/CircuitBreaker.html
+ *
+ * @api
  */
 final class CircuitBreakerInterceptor implements Interceptor
 {

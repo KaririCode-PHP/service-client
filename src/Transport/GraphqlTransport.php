@@ -37,6 +37,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * specification §7.1 (response format).
  *
  * @see https://graphql.github.io/graphql-over-http/draft/
+ *
+ * @api
  */
 final readonly class GraphqlTransport implements Transport
 {

@@ -32,6 +32,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * References: ADR-001; PSR-3; OWASP ASVS 5.0 V16 (security logging).
  *
  * @see https://www.php-fig.org/psr/psr-3/
+ *
+ * @api
  */
 final readonly class LoggingInterceptor implements Interceptor
 {

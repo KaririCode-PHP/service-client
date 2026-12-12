@@ -35,6 +35,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
  * References: ADR-001, ADR-004. ARFA 1.3 P2: immutable values.
  *
  * @see https://github.com/KaririCode-PHP/service-client/blob/main/docs/adr/ADR-001-interceptor-pipeline.md
+ *
+ * @api
  */
 final readonly class ServiceConfiguration
 {

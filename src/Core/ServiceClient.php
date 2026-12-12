@@ -47,6 +47,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * ARFA 1.3 P4: protocol-agnostic core.
  *
  * @see https://github.com/KaririCode-PHP/service-client/blob/main/docs/spec/SPEC-001-service-client.md
+ *
+ * @api
  */
 final readonly class ServiceClient
 {
