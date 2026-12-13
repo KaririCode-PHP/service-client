@@ -9,6 +9,9 @@ use KaririCode\Contract\Exception\Protocol as ProtocolFamily;
 use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Contract\Exception\Validation;
 use KaririCode\Contract\Resilience\CallNotPermittedException;
+use KaririCode\Exception\Category;
+use KaririCode\Exception\Failure;
+use KaririCode\Exception\ProtocolException;
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\CircuitOpenException;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
@@ -94,6 +97,19 @@ final class ExceptionTest extends TestCase
         self::assertTrue(new \ReflectionClass($exception)->implementsInterface(CallNotPermittedException::class));
         self::assertSame(9, $exception->retryAfterSeconds);
         self::assertSame('payments', $exception->service);
+    }
+
+    /** ADR-011: the peer is at fault, so the caller gets a generic text, not the decoder's reason. */
+    public function testAMalformedResponseIsAFaultOfTheServerThatACatchOfProtocolStillCatches(): void
+    {
+        $exception = ResponseException::notDecodable('Syntax error');
+        $failure = Failure::of($exception);
+
+        self::assertSame(Category::Runtime, $failure->category);
+        self::assertFalse($failure->category->isClientFault());
+        self::assertStringNotContainsString('Syntax error', $failure->message);
+        self::assertTrue(new \ReflectionClass($exception)->implementsInterface(ProtocolFamily::class), 'Protocol until 5.0.0');
+        self::assertTrue(new \ReflectionClass($exception)->isSubclassOf(ProtocolException::class), 'the Protocol base until 5.0.0');
     }
 
     public function testUpstreamErrorCarriesTheResponse(): void
