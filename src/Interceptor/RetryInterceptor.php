@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Interceptor;
 
+use KaririCode\Exception\Category;
 use KaririCode\ServiceClient\Contract\Interceptor;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\Exception\ScCode;
@@ -19,16 +20,22 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 /**
  * Repeats a failed call, up to `maxAttempts` calls in all, waiting the
  * Backoff delay (or the response's Retry-After, capped at the backoff's
- * maximum) between attempts. What is repeated:
+ * maximum) between attempts. It decides by the category of the response
+ * (KaririCode Specification ADR-001, decision 4; ADR-010); every transport
+ * reports its status as an HTTP status, and gRPC's codes keep their
+ * category through it. What is repeated:
  *
- *   - 429 and 503 responses, for any request: the server says it did not
- *     process it (RFC 9110 §15.6.4, RFC 6585 §4);
- *   - 500, 502 and 504 responses, and connection failures and timeouts
- *     (TransportException), only for requests that are safe to repeat:
- *     an idempotent method (GET, HEAD, PUT, DELETE, OPTIONS, TRACE,
- *     QUERY; RFC 9110 §9.2.2) or an Idempotency-Key header. The server
- *     may have processed a POST that timed out, so repeating it could
- *     charge a card twice.
+ *   - ResourceExhausted (429) and Runtime (503), for any request: the
+ *     server says it did not process it (RFC 9110 §15.6.4, RFC 6585 §4);
+ *   - a fault of the server (500, 502) and DeadlineExceeded (504), and
+ *     connection failures and timeouts (TransportException), only for
+ *     requests that are safe to repeat: an idempotent method (GET, HEAD,
+ *     PUT, DELETE, OPTIONS, TRACE, QUERY; RFC 9110 §9.2.2) or an
+ *     Idempotency-Key header. The server may have processed a POST that
+ *     timed out, so repeating it could charge a card twice.
+ *
+ * A Conflict (409, gRPC ABORTED) is not repeated here: the caller reads
+ * again and retries at a higher level, as gRPC's guidance says.
  *
  * Anything else is returned or rethrown at once. The final response
  * carries the number of attempts in its `attempts` metadata.
@@ -43,7 +50,7 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  *     $retry = new RetryInterceptor(maxAttempts: 4, backoff: new Backoff(baseDelayMs: 100, maxDelayMs: 2_000));
  *
- * References: ADR-009; RFC 9110 §9.2.2 (idempotent methods), §10.2.3
+ * References: ADR-009, ADR-010; RFC 9110 §9.2.2 (idempotent methods), §10.2.3
  * (Retry-After); draft-ietf-httpapi-idempotency-key-header; Brooker,
  * "Exponential Backoff And Jitter" (2015).
  *
@@ -55,12 +62,6 @@ final readonly class RetryInterceptor implements Interceptor
 {
     /** Methods whose repetition has the same effect as one request (RFC 9110 §9.2.2). */
     private const array IDEMPOTENT_METHODS = ['GET', 'HEAD', 'PUT', 'DELETE', 'OPTIONS', 'TRACE', 'QUERY'];
-
-    /** Statuses that say the request was not processed: repeated for any request. */
-    private const array ALWAYS_RETRYABLE_STATUSES = [429, 503];
-
-    /** Statuses after which the request may have been processed: repeated only when that is safe. */
-    private const array REPEATABLE_RETRYABLE_STATUSES = [500, 502, 504];
 
     /** Transport failures repeated when the request is safe to repeat. */
     private const array RETRYABLE_FAILURES = [ScCode::ConnectionFailed, ScCode::Timeout];
@@ -145,10 +146,34 @@ final readonly class RetryInterceptor implements Interceptor
             || $request->header('Idempotency-Key') !== null;
     }
 
+    /**
+     * ResourceExhausted and Runtime say the request was not processed, so any
+     * request is repeated; after a fault of the server or a deadline it may
+     * have been, so only one that is safe to repeat.
+     */
     private function retryable(ServiceRequest $request, ServiceResponse $response): bool
     {
-        return in_array(needle: $response->statusCode, haystack: self::ALWAYS_RETRYABLE_STATUSES, strict: true)
-            || ($this->repeatable($request) && in_array(needle: $response->statusCode, haystack: self::REPEATABLE_RETRYABLE_STATUSES, strict: true));
+        return match (self::categoryOf($response->statusCode)) {
+            Category::ResourceExhausted, Category::Runtime => true,
+            Category::Internal, Category::DeadlineExceeded => $this->repeatable($request),
+            default => false,
+        };
+    }
+
+    /**
+     * The category of a status this interceptor repeats, as the HTTP column
+     * of Specification ADR-001 gives it; null for any other status, which is
+     * returned at once.
+     */
+    private static function categoryOf(int $statusCode): ?Category
+    {
+        return match ($statusCode) {
+            429 => Category::ResourceExhausted,
+            503 => Category::Runtime,
+            500, 502 => Category::Internal,
+            504 => Category::DeadlineExceeded,
+            default => null,
+        };
     }
 
     /** The server's Retry-After, capped at the backoff's maximum, or the backoff delay. */

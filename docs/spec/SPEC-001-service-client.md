@@ -115,10 +115,11 @@ body or URL.
 
 ## 9. Resilience
 
-- RetryInterceptor: 429 and 503 for any request; 500, 502, 504,
-  ConnectionFailed and Timeout only for idempotent methods or an
-  Idempotency-Key header; Retry-After or the backoff between attempts
-  (ADR-009).
+- RetryInterceptor, by category (ADR-010): ResourceExhausted (429) and
+  Runtime (503) for any request; a fault of the server (500, 502),
+  DeadlineExceeded (504), ConnectionFailed and Timeout only for idempotent
+  methods or an Idempotency-Key header; never a Conflict (409); Retry-After
+  or the backoff between attempts (ADR-009).
 - CircuitBreakerInterceptor: per service, opens at the threshold of
   consecutive failures (5xx, TransportException, ResponseException,
   exceptions from outside the package), rejects with the seconds left,

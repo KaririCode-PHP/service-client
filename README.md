@@ -146,7 +146,7 @@ service's; each wraps the rest of the chain.
 
 | Interceptor | What it does |
 |---|---|
-| `RetryInterceptor` | Repeats 429 and 503 for any request, and 500, 502, 504, connection failures and timeouts only for idempotent methods or requests with an `Idempotency-Key` header; waits the `Backoff` delay or the server's Retry-After (ADR-009) |
+| `RetryInterceptor` | Decides by category (ADR-010): repeats ResourceExhausted (429) and Runtime (503) for any request, and a fault of the server (500, 502), DeadlineExceeded (504), connection failures and timeouts only for idempotent methods or requests with an `Idempotency-Key` header; never a Conflict (409); waits the `Backoff` delay or the server's Retry-After (ADR-009) |
 | `CircuitBreakerInterceptor` | Opens a service's circuit after consecutive failures (5xx, transport and protocol failures), rejects calls with `CircuitOpenException` and its Retry-After, then admits one trial |
 | `AuthInterceptor` | Bearer token, API key, Basic, a `CredentialProvider`, or a `TokenSource` refreshed once on a 401 |
 | `TracingInterceptor` | Sends a W3C `traceparent` and reports the trace ID |
@@ -203,7 +203,7 @@ ADRs in [docs/adr](docs/adr), the component specification in
 
 ## Limits
 
-- Retries repeat 429 and 503 for any request, and 500, 502, 504 and connection failures only for idempotent methods or requests with an Idempotency-Key; anything else fails at once ([ADR-009](docs/adr/ADR-009-retry-only-what-is-safe-to-repeat.md)).
+- Retries decide by category: ResourceExhausted (429) and Runtime (503) are repeated for any request, a fault of the server (500, 502), DeadlineExceeded (504) and connection failures only for idempotent methods or requests with an Idempotency-Key; anything else fails at once ([ADR-009](docs/adr/ADR-009-retry-only-what-is-safe-to-repeat.md), [ADR-010](docs/adr/ADR-010-retry-by-category.md)).
 - Tracing sends `traceparent` only: `tracestate` is not propagated ([ADR-007](docs/adr/ADR-007-resilience-and-auth-on-contracts.md)).
 - No interceptor caches responses ([ADR-004](docs/adr/ADR-004-immutable-request-response.md)).
 - A call the rate limiter denies is not sent and does not wait: the caller gets a 429 at once ([ADR-007](docs/adr/ADR-007-resilience-and-auth-on-contracts.md)).

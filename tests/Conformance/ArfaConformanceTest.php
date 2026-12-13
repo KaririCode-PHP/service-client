@@ -416,7 +416,7 @@ final class ArfaConformanceTest extends TestCase
         );
 
         self::assertSame('^2.11', self::at($composer, 'require', 'kariricode/contract'));
-        self::assertSame('^2.0.3', self::at($composer, 'require', 'kariricode/exception'));
+        self::assertSame('^2.1', self::at($composer, 'require', 'kariricode/exception'));
 
         // Spec V4.3.3 §31: PHP, kariricode/contract, kariricode/exception and PSR interfaces only.
         $runtime = array_keys((array) self::at($composer, 'require'));
@@ -470,7 +470,7 @@ final class ArfaConformanceTest extends TestCase
     public function documentationFollowsTheCanonicalLayout(): void
     {
         $adrs = self::glob('/docs/adr/ADR-*.md');
-        self::assertCount(9, $adrs);
+        self::assertCount(10, $adrs);
 
         foreach ($adrs as $path) {
             $adr = (string) file_get_contents($path);
