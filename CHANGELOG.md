@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [4.2.0] — 2026-12-12
+
 ### Fixed
 
 - `ResponseException` (6430), a response body that is not the JSON it
