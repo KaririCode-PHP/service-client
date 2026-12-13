@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Exception;
 
+use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Exception\ProtocolException as ProtocolBase;
 
 // ── Exception: ResponseException ─────────────────────────────────────
@@ -15,6 +16,11 @@ use KaririCode\Exception\ProtocolException as ProtocolBase;
  * that `ServiceResponse::json()` or GraphqlTransport expect. The peer is
  * at fault, not the caller; the message gives the decoder's reason, never
  * the body.
+ *
+ * Family Runtime, a fault of the server (ADR-011): an edge answers 500, or
+ * 503 with a delay, with a generic text, never the decoder's reason. It
+ * keeps its Protocol base until 5.0.0, so a catch of `Protocol` or of that
+ * base still catches it; `Category::of()` reads Runtime first.
  *
  * Preconditions: built only through its named constructor.
  *
@@ -30,13 +36,14 @@ use KaririCode\Exception\ProtocolException as ProtocolBase;
  *         $message = $e->getMessage(); // [SC_6430] Response body is not valid JSON: Syntax error.
  *     }
  *
- * References: ADR-006; Spec V4.3.3 §8.4 (Protocol family); RFC 8259.
+ * References: ADR-006; ADR-011; Spec V4.3.3 §8.4; KaririCode Specification
+ * ADR-001 and ADR-002; RFC 8259; CWE-209.
  *
  * @see https://www.rfc-editor.org/rfc/rfc8259
  *
  * @api
  */
-final class ResponseException extends ProtocolBase implements ServiceClientException
+final class ResponseException extends ProtocolBase implements ServiceClientException, Runtime
 {
     public static function notDecodable(string $reason, ?\Throwable $previous = null): self
     {

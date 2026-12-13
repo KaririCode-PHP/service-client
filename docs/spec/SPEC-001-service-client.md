@@ -100,7 +100,7 @@ pipeline. Unary and stream interceptors are separate lists.
 | 6421 | TransportException | Runtime | stream rejected (status) |
 | 6422 | TransportException | Runtime | response too large |
 | 6423 | UpstreamErrorException | Runtime | a 5xx carried through a contract circuit breaker |
-| 6430 | ResponseException | Protocol | body not valid JSON |
+| 6430 | ResponseException | Runtime, and Protocol until 5.0.0 (ADR-011) | body not valid JSON |
 | 6431 | RequestException | Validation | payload JSON cannot encode |
 | 6440 | CircuitOpenException | Runtime (CallNotPermittedException) | circuit open, with Retry-After |
 | 6460 | TransportException | Runtime | channel closed |

@@ -6,6 +6,20 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `ResponseException` (6430), a response body that is not the JSON it
+  should be, implements `Runtime`: the peer is at fault, so an edge that
+  encodes failures by category (KaririCode Specification ADR-001) answers
+  500, or 503 with a delay, with a generic text, instead of the 400 and the
+  decoder's reason of a Protocol failure (ADR-011). It keeps its Protocol
+  base, so every catch of `Protocol` or of that base still catches it.
+
+### Deprecated
+
+- The Protocol family of `ResponseException`; 5.0.0 builds it on the
+  Runtime base.
+
 ## [4.1.0] — 2026-12-12
 
 ### Changed

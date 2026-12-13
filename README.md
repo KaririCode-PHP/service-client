@@ -219,7 +219,7 @@ values, payloads, bodies or URLs.
 | `ConfigurationException` | Configuration | 6401 service not found, 6402 transport not found, 6490 invalid configuration, 6491 invalid endpoint |
 | `TransportException` | Runtime | 6410 connection failed, 6411 timeout, 6420 transport error, 6421 stream rejected, 6422 response too large, 6460 channel closed |
 | `CircuitOpenException` | Runtime (`CallNotPermittedException`) | 6440 circuit open, with `retryAfterSeconds` |
-| `ResponseException` | Protocol | 6430 response not decodable |
+| `ResponseException` | Runtime, and Protocol until 5.0.0 ([ADR-011](docs/adr/ADR-011-a-malformed-response-is-a-fault-of-the-server.md)) | 6430 response not decodable |
 | `RequestException` | Validation | 6431 payload not encodable, 6470 invalid header, 6471 invalid method, 6472 invalid path |
 
 `UpstreamErrorException` (6423) only travels inside `CircuitBreakerBridge`.
