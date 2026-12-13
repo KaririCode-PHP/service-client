@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [4.1.0] — 2026-12-12
+
 ### Changed
 
 - `RetryInterceptor` decides by the category of the response, as
