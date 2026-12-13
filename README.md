@@ -25,8 +25,8 @@ transport — HTTP, GraphQL, gRPC, Server-Sent Events or WebSocket.
 - [Interceptors](#interceptors)
 - [Transports](#transports)
 - [Bridges](#bridges)
-- [Architecture](#architecture)
 - [Limits](#limits)
+- [Architecture](#architecture)
 - [Errors](#errors)
 - [Conformance](#conformance)
 - [Compatibility](#compatibility)
@@ -189,6 +189,13 @@ $transports->registerTransport(new GrpcTransport(
 | `RateLimiterBridge` | `KaririCode\Contract\Resilience\RateLimiter` (kariricode/rate-limiter) | a denied call is not sent: the caller gets a 429 with Retry-After |
 | `ObservabilityBridge` | two callbacks | reports a span per call and the duration or error metrics |
 
+## Limits
+
+- Retries decide by category: ResourceExhausted (429) and Runtime (503) are repeated for any request, a fault of the server (500, 502), DeadlineExceeded (504) and connection failures only for idempotent methods or requests with an Idempotency-Key; anything else fails at once ([ADR-009](docs/adr/ADR-009-retry-only-what-is-safe-to-repeat.md), [ADR-010](docs/adr/ADR-010-retry-by-category.md)).
+- Tracing sends `traceparent` only: `tracestate` is not propagated ([ADR-007](docs/adr/ADR-007-resilience-and-auth-on-contracts.md)).
+- No interceptor caches responses ([ADR-004](docs/adr/ADR-004-immutable-request-response.md)).
+- A call the rate limiter denies is not sent and does not wait: the caller gets a 429 at once ([ADR-007](docs/adr/ADR-007-resilience-and-auth-on-contracts.md)).
+
 ## Architecture
 
 ```
@@ -200,13 +207,6 @@ ServiceClient::call(request)
 
 ADRs in [docs/adr](docs/adr), the component specification in
 [docs/spec/SPEC-001-service-client.md](docs/spec/SPEC-001-service-client.md).
-
-## Limits
-
-- Retries decide by category: ResourceExhausted (429) and Runtime (503) are repeated for any request, a fault of the server (500, 502), DeadlineExceeded (504) and connection failures only for idempotent methods or requests with an Idempotency-Key; anything else fails at once ([ADR-009](docs/adr/ADR-009-retry-only-what-is-safe-to-repeat.md), [ADR-010](docs/adr/ADR-010-retry-by-category.md)).
-- Tracing sends `traceparent` only: `tracestate` is not propagated ([ADR-007](docs/adr/ADR-007-resilience-and-auth-on-contracts.md)).
-- No interceptor caches responses ([ADR-004](docs/adr/ADR-004-immutable-request-response.md)).
-- A call the rate limiter denies is not sent and does not wait: the caller gets a 429 at once ([ADR-007](docs/adr/ADR-007-resilience-and-auth-on-contracts.md)).
 
 ## Errors
 
@@ -230,14 +230,13 @@ This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and ASVS
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | V4.3.3 |
+| KaririCode Specification | 4.6.0 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 2 |
 | Error codes | SC 6400–6499 |
 
 The ASVS 5.0 requirements, one by one, with the tests behind them:
-[SECURITY.md](SECURITY.md#asvs-50-requirement-map). The quality gates and their
-latest results: [QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md).
+[SECURITY.md](SECURITY.md#asvs-50-requirement-map).
 
 ## Compatibility
 
@@ -245,17 +244,18 @@ The 44 public types tagged `@api` are covered: within 4.x, a release does not re
 
 ## Development
 
-The gates of KaririCode Specification V4.3.3 §29.1 run through
+The gates of KaririCode Specification 4.6.0 §29.1 run through
 KaririCode Devkit (`composer check`, `composer security`): PHPStan level
 max, Psalm level 1, PER-CS 3.0, the complexity budgets, three suites
 (unit, integration against PHP's built-in web server, conformance) and
-mutation testing. The measured results are in
-[docs/quality/QD-V433-COMPLIANCE.md](docs/quality/QD-V433-COMPLIANCE.md);
+mutation testing; CI also runs `kcode spec:check`, `kcode perf:audit` and
+`kcode docs:examples:run`. The measured results are in
+[docs/quality/QD-V460-COMPLIANCE.md](docs/quality/QD-V460-COMPLIANCE.md);
 [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run them.
 
 ```bash
 composer install     # the runtime dependencies, from composer.lock
-kcode init           # KaririCode Devkit 1.3.1: the toolchain pinned in devkit.php, into .kcode/
+kcode init           # KaririCode Devkit 1.8.0: the toolchain pinned in devkit.php, into .kcode/
 composer check       # style, PHPStan, Psalm, complexity, the three suites, mutation
 composer security    # validate, audit of both locks, secret scan
 composer sbom        # CycloneDX 1.5 to sbom.cdx.json
@@ -264,7 +264,8 @@ composer sbom        # CycloneDX 1.5 to sbom.cdx.json
 ## Documentation
 
 - [SPEC-001: KaririCode\ServiceClient 4.0](docs/spec/SPEC-001-service-client.md)
-- [Architecture decision records](docs/adr) (9)
+- [Architecture decision records](docs/adr) (11)
+- [QD-V460-COMPLIANCE: kariricode/service-client](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433-COMPLIANCE: kariricode/service-client 4.0.1](docs/quality/QD-V433-COMPLIANCE.md)
 - [KaririCode\ServiceClient — Documentation](docs/README.md)
 
