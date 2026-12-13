@@ -6,6 +6,16 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- `RetryInterceptor` decides by the category of the response, as
+  KaririCode Specification ADR-001 asks (decision 4; ADR-010):
+  ResourceExhausted (429) and Runtime (503) are repeated for any request,
+  a fault of the server (500, 502) and DeadlineExceeded (504) only when
+  the request is safe to repeat, a Conflict (409) never. Which responses
+  are repeated does not change.
+- Requires kariricode/exception `^2.1`.
+
 ## [4.0.1] — 2026-11-28
 
 The first release published from this repository: the 4.0 line was

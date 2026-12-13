@@ -38,5 +38,6 @@ ServiceClient ─── ServiceConfiguration or ServiceResolver ─── Servic
 | [ADR-007](adr/ADR-007-resilience-and-auth-on-contracts.md) | Resilience and credentials on contracts |
 | [ADR-008](adr/ADR-008-http-transport-hardening.md) | HTTP transports that keep requests and secrets where they belong |
 | [ADR-009](adr/ADR-009-retry-only-what-is-safe-to-repeat.md) | Retry only what is safe to repeat |
+| [ADR-010](adr/ADR-010-retry-by-category.md) | Retry by category |
 | [SPEC-001](spec/SPEC-001-service-client.md) | Component specification |
 | [QD-V433-COMPLIANCE](quality/QD-V433-COMPLIANCE.md) | Quality record against Spec V4.3.3 |

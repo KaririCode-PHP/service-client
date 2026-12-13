@@ -39,6 +39,8 @@ final class RetryInterceptorTest extends TestCase
         yield '501 of a GET' => ['GET', 501, false];
         yield '507 of a GET' => ['GET', 507, false];
         yield '404 of a GET' => ['GET', 404, false];
+        yield '409 of a GET: a Conflict is retried at a higher level' => ['GET', 409, false];
+        yield '422 of a PUT' => ['PUT', 422, false];
         yield '200 of a GET' => ['GET', 200, false];
         yield '500 of a PATCH' => ['PATCH', 500, false];
     }
