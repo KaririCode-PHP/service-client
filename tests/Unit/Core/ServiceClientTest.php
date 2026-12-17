@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Tests\Unit\Core;
 
+use Closure;
 use KaririCode\ServiceClient\Contract\BidirectionalTransport;
 use KaririCode\ServiceClient\Contract\Channel;
 use KaririCode\ServiceClient\Contract\Interceptor;
@@ -26,6 +27,7 @@ use KaririCode\ServiceClient\ValueObject\Backoff;
 use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ServiceClientTest extends TestCase
@@ -33,7 +35,8 @@ final class ServiceClientTest extends TestCase
     /** @var list<string> */
     private array $order = [];
 
-    public function testACallResolvesTheEndpointAndAddsItsMetadata(): void
+    #[Test]
+    public function aCallResolvesTheEndpointAndAddsItsMetadata(): void
     {
         $transport = RecordingTransport::answering(200, '{"ok":true}');
         $client = $this->client($transport, new ServiceEndpoint(host: 'api.example.com', port: 8443, protocol: Protocol::Http));
@@ -53,7 +56,8 @@ final class ServiceClientTest extends TestCase
         self::assertNull($sent->timeoutSeconds);
     }
 
-    public function testAConfigurationTakesPrecedenceOverTheResolver(): void
+    #[Test]
+    public function aConfigurationTakesPrecedenceOverTheResolver(): void
     {
         $transport = new RecordingTransport();
         $configured = new ServiceEndpoint(host: 'configured.internal', port: 443, protocol: Protocol::Http);
@@ -69,7 +73,8 @@ final class ServiceClientTest extends TestCase
         self::assertSame('https://configured.internal', $transport->last()->metadata['_endpoint']);
     }
 
-    public function testTheServiceDefaultTimeoutAppliesOnlyToRequestsWithoutOne(): void
+    #[Test]
+    public function theServiceDefaultTimeoutAppliesOnlyToRequestsWithoutOne(): void
     {
         $transport = new RecordingTransport();
         $client = new ServiceClient(
@@ -86,7 +91,8 @@ final class ServiceClientTest extends TestCase
         self::assertSame(9.0, $transport->requests[1]->timeoutSeconds);
     }
 
-    public function testGlobalInterceptorsRunBeforeTheServiceInterceptors(): void
+    #[Test]
+    public function globalInterceptorsRunBeforeTheServiceInterceptors(): void
     {
         $client = new ServiceClient(
             resolver: new MapServiceResolver(),
@@ -101,7 +107,8 @@ final class ServiceClientTest extends TestCase
         self::assertSame(['global', 'service', 'global', 'service'], $this->order);
     }
 
-    public function testTheEndpointProtocolPicksTheTransport(): void
+    #[Test]
+    public function theEndpointProtocolPicksTheTransport(): void
     {
         $http = RecordingTransport::answering(200, 'http');
         $graphql = new readonly class implements \KaririCode\ServiceClient\Contract\Transport {
@@ -125,7 +132,8 @@ final class ServiceClientTest extends TestCase
         self::assertSame('graphql', $client->call(ServiceRequest::http('payments', 'POST', '/graphql'))->response->body);
     }
 
-    public function testCallResultReportsAttemptsAndTheTraceId(): void
+    #[Test]
+    public function callResultReportsAttemptsAndTheTraceId(): void
     {
         $transport = new RecordingTransport(new ServiceResponse(statusCode: 503, body: null), new ServiceResponse(statusCode: 200, body: 'ok'));
         $client = ServiceClientFactory::create()
@@ -142,7 +150,8 @@ final class ServiceClientTest extends TestCase
         self::assertCount(2, $transport->requests);
     }
 
-    public function testMetadataOfTheWrongTypeIsIgnored(): void
+    #[Test]
+    public function metadataOfTheWrongTypeIsIgnored(): void
     {
         $client = $this->client(new RecordingTransport(new ServiceResponse(statusCode: 200, body: null, metadata: ['attempts' => '2', 'trace_id' => 42])), new ServiceEndpoint(host: 'p.internal', port: 443, protocol: Protocol::Http));
 
@@ -152,7 +161,8 @@ final class ServiceClientTest extends TestCase
         self::assertNull($result->traceId);
     }
 
-    public function testAnUnknownServiceFailsBeforeAnyTransport(): void
+    #[Test]
+    public function anUnknownServiceFailsBeforeAnyTransport(): void
     {
         $transport = new RecordingTransport();
         $client = new ServiceClient(resolver: new MapServiceResolver(), transports: $this->registry($transport), globalPipeline: new InterceptorPipeline());
@@ -166,7 +176,8 @@ final class ServiceClientTest extends TestCase
         }
     }
 
-    public function testAStreamRunsTheStreamInterceptorsAroundTheStreamingTransport(): void
+    #[Test]
+    public function aStreamRunsTheStreamInterceptorsAroundTheStreamingTransport(): void
     {
         $streaming = new class implements StreamingTransport {
             public ?ServiceRequest $request = null;
@@ -208,7 +219,8 @@ final class ServiceClientTest extends TestCase
         self::assertSame('https://events.internal', $streaming->request?->metadata['_endpoint']);
     }
 
-    public function testServiceStreamInterceptorsRunAfterTheGlobalOnes(): void
+    #[Test]
+    public function serviceStreamInterceptorsRunAfterTheGlobalOnes(): void
     {
         $streaming = new readonly class implements StreamingTransport {
             #[\Override]
@@ -246,7 +258,8 @@ final class ServiceClientTest extends TestCase
         self::assertSame('global(service(x))', $client->stream(ServiceRequest::sse('events', '/'))->current()->body);
     }
 
-    public function testConnectReturnsTheChannelAndTheInterceptorsSeeTheOpening(): void
+    #[Test]
+    public function connectReturnsTheChannelAndTheInterceptorsSeeTheOpening(): void
     {
         $channel = new FakeChannel();
         /** @var \ArrayObject<int, int> $seen */
@@ -270,7 +283,8 @@ final class ServiceClientTest extends TestCase
         self::assertSame([101, 1], $seen->getArrayCopy(), 'a 101 with channel_open metadata');
     }
 
-    public function testAnInterceptorThatAnswersWithoutOpeningFailsTheConnection(): void
+    #[Test]
+    public function anInterceptorThatAnswersWithoutOpeningFailsTheConnection(): void
     {
         $client = $this->connectingClient($this->opening(new FakeChannel()), new readonly class implements Interceptor {
             #[\Override]
@@ -287,7 +301,8 @@ final class ServiceClientTest extends TestCase
         $client->connect(ServiceRequest::websocket('chat', '/ws'));
     }
 
-    public function testOpeningAgainClosesTheEarlierChannel(): void
+    #[Test]
+    public function openingAgainClosesTheEarlierChannel(): void
     {
         $first = new FakeChannel();
         $second = new FakeChannel();
@@ -325,7 +340,8 @@ final class ServiceClientTest extends TestCase
         self::assertFalse($second->closed);
     }
 
-    public function testTheFactoryBuildsAClientWithEmptyDefaults(): void
+    #[Test]
+    public function theFactoryBuildsAClientWithEmptyDefaults(): void
     {
         $client = ServiceClientFactory::create()->build();
 
@@ -335,7 +351,8 @@ final class ServiceClientTest extends TestCase
         $client->call(ServiceRequest::http('any', 'GET', '/'));
     }
 
-    public function testTheFactoryKeepsTheServiceConfigurations(): void
+    #[Test]
+    public function theFactoryKeepsTheServiceConfigurations(): void
     {
         $transport = new RecordingTransport();
         $client = ServiceClientFactory::create()
@@ -349,7 +366,7 @@ final class ServiceClientTest extends TestCase
         self::assertSame(['service'], $this->order);
     }
 
-    public function record(string $name): void
+    private function record(string $name): void
     {
         $this->order[] = $name;
     }
@@ -380,13 +397,14 @@ final class ServiceClientTest extends TestCase
 
     private function recording(string $name): Interceptor
     {
-        return new readonly class ($name, $this) implements Interceptor {
-            public function __construct(private string $name, private ServiceClientTest $test) {}
+        return new readonly class ($name, $this->record(...)) implements Interceptor {
+            /** @param Closure(string): void $record */
+            public function __construct(private string $name, private Closure $record) {}
 
             #[\Override]
             public function intercept(ServiceRequest $request, callable $next): ServiceResponse
             {
-                $this->test->record($this->name);
+                ($this->record)($this->name);
 
                 return $next($request);
             }

@@ -80,7 +80,7 @@ final readonly class RetryInterceptor implements Interceptor
         private ?\Closure $sleep = null,
     ) {
         if ($maxAttempts < 1) {
-            throw ConfigurationException::invalidConfiguration('RetryInterceptor', 'the number of attempts must be at least 1');
+            throw ConfigurationException::retryAttemptsBelowOne();
         }
     }
 

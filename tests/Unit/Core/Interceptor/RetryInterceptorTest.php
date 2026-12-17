@@ -13,6 +13,7 @@ use KaririCode\ServiceClient\ValueObject\Backoff;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class RetryInterceptorTest extends TestCase
@@ -46,7 +47,8 @@ final class RetryInterceptorTest extends TestCase
     }
 
     #[DataProvider('statuses')]
-    public function testRepeatsOnlyWhatIsSafeToRepeat(string $method, int $status, bool $repeated): void
+    #[Test]
+    public function repeatsOnlyWhatIsSafeToRepeat(string $method, int $status, bool $repeated): void
     {
         $transport = new RecordingTransport(new ServiceResponse(statusCode: $status, body: null), new ServiceResponse(statusCode: 200, body: 'ok'));
 
@@ -57,7 +59,8 @@ final class RetryInterceptorTest extends TestCase
         self::assertSame($repeated ? 2 : 1, $response->metadata['attempts']);
     }
 
-    public function testAnIdempotencyKeyMakesAPostRepeatable(): void
+    #[Test]
+    public function anIdempotencyKeyMakesAPostRepeatable(): void
     {
         $transport = new RecordingTransport(new ServiceResponse(statusCode: 502, body: null), new ServiceResponse(statusCode: 201, body: 'created'));
         $request = ServiceRequest::http('payments', 'POST', '/charges')->withHeaders(['idempotency-key' => 'ch-77']);
@@ -68,7 +71,8 @@ final class RetryInterceptorTest extends TestCase
         self::assertCount(2, $transport->requests);
     }
 
-    public function testTheLastResponseReturnsWhenTheAttemptsRunOut(): void
+    #[Test]
+    public function theLastResponseReturnsWhenTheAttemptsRunOut(): void
     {
         $transport = RecordingTransport::answering(503, 'busy');
 
@@ -80,7 +84,8 @@ final class RetryInterceptorTest extends TestCase
         self::assertCount(2, $this->waits, 'no wait after the last attempt');
     }
 
-    public function testOneAttemptMeansNoRetry(): void
+    #[Test]
+    public function oneAttemptMeansNoRetry(): void
     {
         $transport = RecordingTransport::answering(503);
 
@@ -91,7 +96,8 @@ final class RetryInterceptorTest extends TestCase
         self::assertSame([], $this->waits);
     }
 
-    public function testConnectionFailuresAndTimeoutsOfARepeatableRequestAreRepeated(): void
+    #[Test]
+    public function connectionFailuresAndTimeoutsOfARepeatableRequestAreRepeated(): void
     {
         $transport = new RecordingTransport(
             TransportException::connectionFailed('svc', 'Connection refused'),
@@ -106,7 +112,8 @@ final class RetryInterceptorTest extends TestCase
         self::assertSame([100, 200], $this->waits);
     }
 
-    public function testATimeoutOfAPostIsNotRepeated(): void
+    #[Test]
+    public function aTimeoutOfAPostIsNotRepeated(): void
     {
         $failure = TransportException::timeout('payments', 2.0);
         $transport = new RecordingTransport($failure, new ServiceResponse(statusCode: 200, body: 'ok'));
@@ -120,7 +127,8 @@ final class RetryInterceptorTest extends TestCase
         }
     }
 
-    public function testOtherTransportFailuresAreNotRepeated(): void
+    #[Test]
+    public function otherTransportFailuresAreNotRepeated(): void
     {
         $failure = TransportException::transportError('svc', 'no gRPC invoker is configured');
         $transport = new RecordingTransport($failure, new ServiceResponse(statusCode: 200, body: 'ok'));
@@ -134,7 +142,8 @@ final class RetryInterceptorTest extends TestCase
         }
     }
 
-    public function testOtherExceptionsPassThroughAtOnce(): void
+    #[Test]
+    public function otherExceptionsPassThroughAtOnce(): void
     {
         $failure = RequestException::invalidPath();
         $transport = new RecordingTransport($failure, new ServiceResponse(statusCode: 200, body: 'ok'));
@@ -148,7 +157,8 @@ final class RetryInterceptorTest extends TestCase
         }
     }
 
-    public function testTheLastFailureSurfacesWhenTheAttemptsRunOut(): void
+    #[Test]
+    public function theLastFailureSurfacesWhenTheAttemptsRunOut(): void
     {
         $last = TransportException::connectionFailed('svc', 'third');
         $transport = new RecordingTransport(TransportException::connectionFailed('svc', 'first'), TransportException::connectionFailed('svc', 'second'), $last);
@@ -163,7 +173,8 @@ final class RetryInterceptorTest extends TestCase
         }
     }
 
-    public function testTheWaitsFollowTheBackoff(): void
+    #[Test]
+    public function theWaitsFollowTheBackoff(): void
     {
         $transport = RecordingTransport::answering(503);
 
@@ -172,7 +183,8 @@ final class RetryInterceptorTest extends TestCase
         self::assertSame([100, 200, 400], $this->waits);
     }
 
-    public function testRetryAfterSecondsReplaceTheBackoffUpToItsCap(): void
+    #[Test]
+    public function retryAfterSecondsReplaceTheBackoffUpToItsCap(): void
     {
         $transport = new RecordingTransport(
             new ServiceResponse(statusCode: 429, body: null, headers: ['Retry-After' => '1']),
@@ -185,7 +197,8 @@ final class RetryInterceptorTest extends TestCase
         self::assertSame([1_000, 5_000], $this->waits);
     }
 
-    public function testRetryAfterAsAnHttpDate(): void
+    #[Test]
+    public function retryAfterAsAnHttpDate(): void
     {
         $date = gmdate('D, d M Y H:i:s \G\M\T', time() + 3);
         $transport = new RecordingTransport(new ServiceResponse(statusCode: 503, body: null, headers: ['Retry-After' => $date]), new ServiceResponse(statusCode: 200, body: 'ok'));
@@ -197,7 +210,8 @@ final class RetryInterceptorTest extends TestCase
         self::assertLessThanOrEqual(3_000, $this->waits[0]);
     }
 
-    public function testAPastHttpDateMeansRetryNow(): void
+    #[Test]
+    public function aPastHttpDateMeansRetryNow(): void
     {
         $transport = new RecordingTransport(new ServiceResponse(statusCode: 503, body: null, headers: ['Retry-After' => 'Sun, 06 Nov 1994 08:49:37 GMT']), new ServiceResponse(statusCode: 200, body: 'ok'));
 
@@ -207,7 +221,8 @@ final class RetryInterceptorTest extends TestCase
         self::assertSame([], $this->waits, 'a zero wait does not sleep');
     }
 
-    public function testAnInvalidRetryAfterFallsBackToTheBackoff(): void
+    #[Test]
+    public function anInvalidRetryAfterFallsBackToTheBackoff(): void
     {
         $transport = new RecordingTransport(new ServiceResponse(statusCode: 503, body: null, headers: ['Retry-After' => 'soon']), new ServiceResponse(statusCode: 200, body: 'ok'));
 
@@ -216,7 +231,8 @@ final class RetryInterceptorTest extends TestCase
         self::assertSame([100], $this->waits);
     }
 
-    public function testAtLeastOneAttempt(): void
+    #[Test]
+    public function atLeastOneAttempt(): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionMessage('Invalid RetryInterceptor configuration: the number of attempts must be at least 1.');
@@ -224,7 +240,8 @@ final class RetryInterceptorTest extends TestCase
         new RetryInterceptor(maxAttempts: 0);
     }
 
-    public function testWithoutASleepClosureItSleepsForReal(): void
+    #[Test]
+    public function withoutASleepClosureItSleepsForReal(): void
     {
         $transport = new RecordingTransport(new ServiceResponse(statusCode: 503, body: null), new ServiceResponse(statusCode: 200, body: 'ok'));
         $retry = new RetryInterceptor(maxAttempts: 2, backoff: new Backoff(baseDelayMs: 20, jitter: 0.0));
@@ -235,7 +252,8 @@ final class RetryInterceptorTest extends TestCase
         self::assertGreaterThanOrEqual(19.0, (hrtime(true) - $start) / 1_000_000);
     }
 
-    public function testTheNamedConstructorsAttemptCounts(): void
+    #[Test]
+    public function theNamedConstructorsAttemptCounts(): void
     {
         foreach ([[3, RetryInterceptor::conservative()], [5, RetryInterceptor::aggressive()], [3, new RetryInterceptor()]] as [$attempts, $retry]) {
             $transport = new RecordingTransport(new ServiceResponse(statusCode: 503, body: null, headers: ['Retry-After' => '0']));
@@ -245,7 +263,8 @@ final class RetryInterceptorTest extends TestCase
         }
     }
 
-    public function testTheNamedConstructorsRetry(): void
+    #[Test]
+    public function theNamedConstructorsRetry(): void
     {
         foreach ([RetryInterceptor::conservative(), RetryInterceptor::aggressive(), new RetryInterceptor()] as $retry) {
             $transport = new RecordingTransport(new ServiceResponse(statusCode: 429, body: null, headers: ['Retry-After' => '0']), new ServiceResponse(statusCode: 200, body: 'ok'));

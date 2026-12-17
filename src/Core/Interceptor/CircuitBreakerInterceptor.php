@@ -68,7 +68,7 @@ final class CircuitBreakerInterceptor implements Interceptor
         ?\Closure $clock = null,
     ) {
         if ($failureThreshold < 1 || $openDurationSeconds <= 0.0) {
-            throw ConfigurationException::invalidConfiguration('CircuitBreakerInterceptor', 'the failure threshold must be at least 1 and the open duration greater than zero');
+            throw ConfigurationException::circuitBreakerSettingsInvalid();
         }
 
         $this->clock = $clock ?? static fn(): float => (float) hrtime(true) / 1e9;

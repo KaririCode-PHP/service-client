@@ -17,11 +17,13 @@ use KaririCode\ServiceClient\Tests\Unit\Double\FakeChannel;
 use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ResolutionTest extends TestCase
 {
-    public function testTheMapResolverResolvesRegisteredServices(): void
+    #[Test]
+    public function theMapResolverResolvesRegisteredServices(): void
     {
         $resolver = new MapServiceResolver();
         $endpoint = new ServiceEndpoint(host: 'payments.internal', port: 443, protocol: Protocol::Http);
@@ -32,7 +34,8 @@ final class ResolutionTest extends TestCase
         self::assertSame($endpoint, $resolver->resolve('payments'));
     }
 
-    public function testAnUnknownServiceIsAConfigurationError(): void
+    #[Test]
+    public function anUnknownServiceIsAConfigurationError(): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionCode(6401);
@@ -41,7 +44,8 @@ final class ResolutionTest extends TestCase
         new MapServiceResolver()->resolve('ledger');
     }
 
-    public function testRegisteringAgainReplacesTheEndpoint(): void
+    #[Test]
+    public function registeringAgainReplacesTheEndpoint(): void
     {
         $resolver = new MapServiceResolver();
         $resolver->register('svc', new ServiceEndpoint(host: 'old.internal', port: 443, protocol: Protocol::Http));
@@ -50,7 +54,8 @@ final class ResolutionTest extends TestCase
         self::assertSame('new.internal', $resolver->resolve('svc')->host);
     }
 
-    public function testTheRegistryPicksTheFirstTransportThatSupportsTheProtocol(): void
+    #[Test]
+    public function theRegistryPicksTheFirstTransportThatSupportsTheProtocol(): void
     {
         $registry = new TransportRegistry();
         $grpc = $this->unary(Protocol::Grpc);
@@ -64,7 +69,8 @@ final class ResolutionTest extends TestCase
         self::assertSame($grpc, $registry->transport(Protocol::Grpc));
     }
 
-    public function testEachCallPatternHasItsOwnTransports(): void
+    #[Test]
+    public function eachCallPatternHasItsOwnTransports(): void
     {
         $registry = new TransportRegistry();
         $streaming = $this->streaming(Protocol::Sse);
@@ -78,7 +84,8 @@ final class ResolutionTest extends TestCase
         self::assertSame($bidirectional, $registry->bidirectionalTransport(Protocol::WebSocket));
     }
 
-    public function testAMissingUnaryTransportNamesThePattern(): void
+    #[Test]
+    public function aMissingUnaryTransportNamesThePattern(): void
     {
         $registry = new TransportRegistry();
         $registry->registerStreamingTransport($this->streaming(Protocol::Http));
@@ -90,7 +97,8 @@ final class ResolutionTest extends TestCase
         $registry->transport(Protocol::Http);
     }
 
-    public function testAMissingStreamingTransportNamesThePattern(): void
+    #[Test]
+    public function aMissingStreamingTransportNamesThePattern(): void
     {
         $registry = new TransportRegistry();
         $registry->registerTransport($this->unary(Protocol::Sse));
@@ -100,7 +108,8 @@ final class ResolutionTest extends TestCase
         $registry->streamingTransport(Protocol::Sse);
     }
 
-    public function testAMissingBidirectionalTransportNamesThePattern(): void
+    #[Test]
+    public function aMissingBidirectionalTransportNamesThePattern(): void
     {
         $registry = new TransportRegistry();
         $registry->registerBidirectionalTransport($this->bidirectional(Protocol::Grpc));
@@ -110,7 +119,8 @@ final class ResolutionTest extends TestCase
         $registry->bidirectionalTransport(Protocol::WebSocket);
     }
 
-    public function testAServiceConfigurationRejectsANonPositiveTimeout(): void
+    #[Test]
+    public function aServiceConfigurationRejectsANonPositiveTimeout(): void
     {
         $endpoint = new ServiceEndpoint(host: 'svc.internal', port: 443, protocol: Protocol::Http);
 

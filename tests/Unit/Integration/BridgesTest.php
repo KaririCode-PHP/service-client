@@ -17,13 +17,15 @@ use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
 use KaririCode\ServiceClient\Tests\Unit\Double\Rejection;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class BridgesTest extends TestCase
 {
     // ── Circuit breaker ──────────────────────────────────────────────────
 
-    public function testASuccessfulCallRunsInsideTheBreaker(): void
+    #[Test]
+    public function aSuccessfulCallRunsInsideTheBreaker(): void
     {
         $breaker = new FakeCircuitBreaker();
 
@@ -34,7 +36,8 @@ final class BridgesTest extends TestCase
         self::assertSame([], $breaker->failures);
     }
 
-    public function testAServerErrorCountsAsAFailureAndStillReturns(): void
+    #[Test]
+    public function aServerErrorCountsAsAFailureAndStillReturns(): void
     {
         $breaker = new FakeCircuitBreaker();
 
@@ -47,7 +50,8 @@ final class BridgesTest extends TestCase
         self::assertSame(0, $breaker->successes);
     }
 
-    public function testAClientErrorIsASuccessForTheBreaker(): void
+    #[Test]
+    public function aClientErrorIsASuccessForTheBreaker(): void
     {
         $breaker = new FakeCircuitBreaker();
 
@@ -56,7 +60,8 @@ final class BridgesTest extends TestCase
         self::assertSame(1, $breaker->successes);
     }
 
-    public function testARejectionBecomesCircuitOpenForTheService(): void
+    #[Test]
+    public function aRejectionBecomesCircuitOpenForTheService(): void
     {
         $rejection = new Rejection(retryAfterSeconds: 17);
         $transport = new RecordingTransport();
@@ -72,7 +77,8 @@ final class BridgesTest extends TestCase
         }
     }
 
-    public function testAnInnerCircuitOpenPassesUnchanged(): void
+    #[Test]
+    public function anInnerCircuitOpenPassesUnchanged(): void
     {
         $inner = CircuitOpenException::circuitOpen('payments', 3);
 
@@ -84,7 +90,8 @@ final class BridgesTest extends TestCase
         }
     }
 
-    public function testOtherFailuresPassUnchanged(): void
+    #[Test]
+    public function otherFailuresPassUnchanged(): void
     {
         $failure = TransportException::connectionFailed('payments', 'refused');
         $breaker = new FakeCircuitBreaker();
@@ -100,7 +107,8 @@ final class BridgesTest extends TestCase
 
     // ── Rate limiter ─────────────────────────────────────────────────────
 
-    public function testAnAdmittedCallIsSent(): void
+    #[Test]
+    public function anAdmittedCallIsSent(): void
     {
         $limiter = new FakeRateLimiter(limit: 2);
         $transport = new RecordingTransport();
@@ -113,7 +121,8 @@ final class BridgesTest extends TestCase
         self::assertSame(['service-client:payments' => 2], $limiter->attempts);
     }
 
-    public function testADeniedCallIsAnsweredLocallyWith429(): void
+    #[Test]
+    public function aDeniedCallIsAnsweredLocallyWith429(): void
     {
         $transport = new RecordingTransport();
         $bridge = new RateLimiterBridge(new FakeRateLimiter(limit: 1, retryAfter: 7));
@@ -128,7 +137,8 @@ final class BridgesTest extends TestCase
         self::assertSame(['error' => 'Rate limit exceeded for service payments'], $response->body);
     }
 
-    public function testTheKeyPrefixIsConfigurable(): void
+    #[Test]
+    public function theKeyPrefixIsConfigurable(): void
     {
         $limiter = new FakeRateLimiter(limit: 5);
 
@@ -139,7 +149,8 @@ final class BridgesTest extends TestCase
 
     // ── Observability ────────────────────────────────────────────────────
 
-    public function testASuccessfulCallReportsASpanAndItsDuration(): void
+    #[Test]
+    public function aSuccessfulCallReportsASpanAndItsDuration(): void
     {
         $spans = [];
         $metrics = [];
@@ -159,7 +170,8 @@ final class BridgesTest extends TestCase
         self::assertSame(['service' => 'payments', 'status' => '201'], $metrics[0][2]);
     }
 
-    public function testAFailedCallReportsTheErrorAndRethrows(): void
+    #[Test]
+    public function aFailedCallReportsTheErrorAndRethrows(): void
     {
         $spans = [];
         $metrics = [];
@@ -179,7 +191,8 @@ final class BridgesTest extends TestCase
         self::assertSame(['service_client_errors_total', 1.0, ['service' => 'payments']], $metrics[0]);
     }
 
-    public function testTheDurationIsInMilliseconds(): void
+    #[Test]
+    public function theDurationIsInMilliseconds(): void
     {
         $spans = [];
         $metrics = [];
@@ -195,7 +208,8 @@ final class BridgesTest extends TestCase
         self::assertLessThan(1_000.0, $spans[0][1]['duration_ms']);
     }
 
-    public function testMissingCallbacksAreSkipped(): void
+    #[Test]
+    public function missingCallbacksAreSkipped(): void
     {
         $response = new ObservabilityBridge()->intercept($this->request(), RecordingTransport::answering(200)->send(...));
 
@@ -227,7 +241,8 @@ final class BridgesTest extends TestCase
         );
     }
 
-    public function testTheBridgesDoNotTouchTheResponseOfAnAdmittedCall(): void
+    #[Test]
+    public function theBridgesDoNotTouchTheResponseOfAnAdmittedCall(): void
     {
         $original = new ServiceResponse(statusCode: 200, body: 'same', headers: ['X-A' => '1']);
         $transport = new RecordingTransport($original);

@@ -6,6 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
+[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
 
 Outbound service calls over HTTP, GraphQL, gRPC, SSE and WebSocket, through an interceptor pipeline.
 
@@ -212,7 +213,11 @@ ADRs in [docs/adr](docs/adr), the component specification in
 
 Every exception implements `ServiceClientException` and carries an
 `ScCode`; messages start with `[SC_<code>]` and never hold header
-values, payloads, bodies or URLs.
+values, payloads, bodies, URLs or a rejected value; the reasons PHP's
+JSON functions and stream wrapper give are in the previous exception.
+Each named constructor states one rule and sets typed data that a
+handler reads instead of the message: `$service`, `$component`,
+`$header`, `$seconds`, `$status`, `$limit`… (ADR-012).
 
 | Class | Family | Codes |
 |---|---|---|
@@ -226,11 +231,11 @@ values, payloads, bodies or URLs.
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.6.0 |
+| KaririCode Specification | 4.8.1 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 2 |
 | Error codes | SC 6400–6499 |
@@ -240,31 +245,34 @@ The ASVS 5.0 requirements, one by one, with the tests behind them:
 
 ## Compatibility
 
-The 44 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). The 2 types tagged `@internal` are implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
+The 44 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). The 2 types tagged `@internal` are implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 
-The gates of KaririCode Specification 4.6.0 §29.1 run through
+The gates of KaririCode Specification 4.8.1 §29.1 run through
 KaririCode Devkit (`composer check`, `composer security`): PHPStan level
 max, Psalm level 1, PER-CS 3.0, the complexity budgets, three suites
 (unit, integration against PHP's built-in web server, conformance) and
 mutation testing; CI also runs `kcode spec:check`, `kcode perf:audit` and
-`kcode docs:examples:run`. The measured results are in
-[docs/quality/QD-V460-COMPLIANCE.md](docs/quality/QD-V460-COMPLIANCE.md);
+`kcode docs:examples:run`; `composer perf-cachegrind` counts the
+instructions of a call where Valgrind is installed. The measured results
+are in [docs/quality/QD-V480-COMPLIANCE.md](docs/quality/QD-V480-COMPLIANCE.md);
 [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run them.
 
 ```bash
 composer install     # the runtime dependencies, from composer.lock
-kcode init           # KaririCode Devkit 1.8.0: the toolchain pinned in devkit.php, into .kcode/
+kcode init           # KaririCode Devkit 1.9.0: the toolchain pinned in devkit.php, into .kcode/
 composer check       # style, PHPStan, Psalm, complexity, the three suites, mutation
 composer security    # validate, audit of both locks, secret scan
+composer perf-cachegrind  # the instructions of a call through the interceptors (ADR-012)
 composer sbom        # CycloneDX 1.5 to sbom.cdx.json
 ```
 
 ## Documentation
 
 - [SPEC-001: KaririCode\ServiceClient 4.0](docs/spec/SPEC-001-service-client.md)
-- [Architecture decision records](docs/adr) (11)
+- [Architecture decision records](docs/adr) (12)
+- [QD-V480-COMPLIANCE: kariricode/service-client](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/service-client](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433-COMPLIANCE: kariricode/service-client 4.0.1](docs/quality/QD-V433-COMPLIANCE.md)
 - [KaririCode\ServiceClient — Documentation](docs/README.md)

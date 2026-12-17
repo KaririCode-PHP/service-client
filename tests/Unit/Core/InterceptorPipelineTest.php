@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Tests\Unit\Core;
 
+use Closure;
 use KaririCode\ServiceClient\Contract\Interceptor;
 use KaririCode\ServiceClient\Contract\StreamInterceptor;
 use KaririCode\ServiceClient\Core\InterceptorPipeline;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class InterceptorPipelineTest extends TestCase
@@ -16,14 +18,16 @@ final class InterceptorPipelineTest extends TestCase
     /** @var list<string> */
     private array $trace = [];
 
-    public function testAnEmptyPipelineCallsTheTransport(): void
+    #[Test]
+    public function anEmptyPipelineCallsTheTransport(): void
     {
         $response = new InterceptorPipeline()->execute(ServiceRequest::http('svc', 'GET', '/'), static fn(): ServiceResponse => new ServiceResponse(statusCode: 204, body: null));
 
         self::assertSame(204, $response->statusCode);
     }
 
-    public function testInterceptorsRunInTheOrderTheyWereAdded(): void
+    #[Test]
+    public function interceptorsRunInTheOrderTheyWereAdded(): void
     {
         $pipeline = new InterceptorPipeline()->addInterceptor($this->tracing('a'))->addInterceptor($this->tracing('b'))->addInterceptor($this->tracing('c'));
 
@@ -37,7 +41,8 @@ final class InterceptorPipelineTest extends TestCase
         self::assertSame('cba', $response->header('X-Back'));
     }
 
-    public function testAnInterceptorCanShortCircuit(): void
+    #[Test]
+    public function anInterceptorCanShortCircuit(): void
     {
         $pipeline = new InterceptorPipeline()->addInterceptor(new class implements Interceptor {
             #[\Override]
@@ -52,7 +57,8 @@ final class InterceptorPipelineTest extends TestCase
         self::assertSame(418, $response->statusCode);
     }
 
-    public function testAddingReturnsANewPipeline(): void
+    #[Test]
+    public function addingReturnsANewPipeline(): void
     {
         $empty = new InterceptorPipeline();
         $one = $empty->addInterceptor($this->tracing('a'));
@@ -69,7 +75,8 @@ final class InterceptorPipelineTest extends TestCase
         self::assertSame([], $this->trace, 'stream interceptors do not wrap unary calls');
     }
 
-    public function testStreamInterceptorsWrapTheStreamInOrder(): void
+    #[Test]
+    public function streamInterceptorsWrapTheStreamInOrder(): void
     {
         $pipeline = new InterceptorPipeline()
             ->addInterceptor($this->tracing('unary'))
@@ -87,7 +94,8 @@ final class InterceptorPipelineTest extends TestCase
         self::assertNotContains('unary:in', $this->trace);
     }
 
-    public function testAStreamWithoutInterceptorsIsTheTransportsStream(): void
+    #[Test]
+    public function aStreamWithoutInterceptorsIsTheTransportsStream(): void
     {
         $stream = new InterceptorPipeline()->executeStream(ServiceRequest::sse('svc', '/'), static function (): \Generator {
             yield new ServiceResponse(statusCode: 200, body: 'only');
@@ -98,15 +106,16 @@ final class InterceptorPipelineTest extends TestCase
 
     private function tracing(string $name): Interceptor
     {
-        return new readonly class ($name, $this) implements Interceptor {
-            public function __construct(private string $name, private InterceptorPipelineTest $test) {}
+        return new readonly class ($name, $this->record(...)) implements Interceptor {
+            /** @param Closure(string): void $record */
+            public function __construct(private string $name, private Closure $record) {}
 
             #[\Override]
             public function intercept(ServiceRequest $request, callable $next): ServiceResponse
             {
-                $this->test->record($this->name . ':in');
+                ($this->record)($this->name . ':in');
                 $response = $next($request->withHeaders(['X-Path' => ($request->header('X-Path') ?? '') . $this->name]));
-                $this->test->record($this->name . ':out');
+                ($this->record)($this->name . ':out');
 
                 return new ServiceResponse(statusCode: $response->statusCode, body: $response->body, headers: ['X-Back' => ($response->header('X-Back') ?? '') . $this->name]);
             }
@@ -128,7 +137,7 @@ final class InterceptorPipelineTest extends TestCase
         };
     }
 
-    public function record(string $step): void
+    private function record(string $step): void
     {
         $this->trace[] = $step;
     }

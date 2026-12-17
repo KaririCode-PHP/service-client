@@ -8,6 +8,7 @@ use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ServiceEndpointTest extends TestCase
@@ -31,12 +32,14 @@ final class ServiceEndpointTest extends TestCase
     }
 
     #[DataProvider('uris')]
-    public function testBaseUri(ServiceEndpoint $endpoint, string $expected): void
+    #[Test]
+    public function baseUri(ServiceEndpoint $endpoint, string $expected): void
     {
         self::assertSame($expected, $endpoint->baseUri());
     }
 
-    public function testKeepsWhatItWasGiven(): void
+    #[Test]
+    public function keepsWhatItWasGiven(): void
     {
         $endpoint = new ServiceEndpoint(host: 'api.example.com', port: 443, protocol: Protocol::Http, metadata: ['region' => 'sa-east-1']);
 
@@ -55,8 +58,8 @@ final class ServiceEndpointTest extends TestCase
         yield 'host with a path' => ['evil.example/path', 443, '', 'the host is not a host name'];
         yield 'host with credentials' => ['user@evil.example', 443, '', 'the host is not a host name'];
         yield 'host with a space' => ['api example', 443, '', 'the host is not a host name'];
-        yield 'port 0' => ['api.example.com', 0, '', 'the port 0 is outside 1-65535'];
-        yield 'port 65536' => ['api.example.com', 65536, '', 'the port 65536 is outside 1-65535'];
+        yield 'port 0' => ['api.example.com', 0, '', 'the port is outside 1-65535'];
+        yield 'port 65536' => ['api.example.com', 65536, '', 'the port is outside 1-65535'];
         yield 'base path without a slash' => ['api.example.com', 443, 'v2', 'the base path must start with "/"'];
         yield 'base path with a query' => ['api.example.com', 443, '/v2?x=1', 'the base path must start with "/"'];
         yield 'base path with a fragment' => ['api.example.com', 443, '/v2#top', 'the base path must start with "/"'];
@@ -65,7 +68,8 @@ final class ServiceEndpointTest extends TestCase
     }
 
     #[DataProvider('invalidEndpoints')]
-    public function testRejectsWhatCannotFormAUrl(string $host, int $port, string $basePath, string $reason): void
+    #[Test]
+    public function rejectsWhatCannotFormAUrl(string $host, int $port, string $basePath, string $reason): void
     {
         try {
             new ServiceEndpoint(host: $host, port: $port, protocol: Protocol::Http, basePath: $basePath);
@@ -76,7 +80,8 @@ final class ServiceEndpointTest extends TestCase
         }
     }
 
-    public function testThePortRangeIsInclusive(): void
+    #[Test]
+    public function thePortRangeIsInclusive(): void
     {
         self::assertSame('http://localhost:1', new ServiceEndpoint(host: 'localhost', port: 1, protocol: Protocol::Http, tls: false)->baseUri());
         self::assertSame('http://localhost:65535', new ServiceEndpoint(host: 'localhost', port: 65535, protocol: Protocol::Http, tls: false)->baseUri());

@@ -14,16 +14,19 @@ use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class AuthInterceptorTest extends TestCase
 {
-    public function testBearerWithAToken(): void
+    #[Test]
+    public function bearerWithAToken(): void
     {
         self::assertSame('Bearer abc', $this->authorization(AuthInterceptor::bearer('abc')));
     }
 
-    public function testBearerWithAClosureReadsTheCurrentToken(): void
+    #[Test]
+    public function bearerWithAClosureReadsTheCurrentToken(): void
     {
         $token = 'first';
         $auth = AuthInterceptor::bearer(static function () use (&$token): string {
@@ -35,7 +38,8 @@ final class AuthInterceptorTest extends TestCase
         self::assertSame('Bearer second', $this->authorization($auth));
     }
 
-    public function testABearerClosureMustReturnAString(): void
+    #[Test]
+    public function aBearerClosureMustReturnAString(): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionMessage('the token closure must return a string');
@@ -43,7 +47,8 @@ final class AuthInterceptorTest extends TestCase
         $this->authorization(AuthInterceptor::bearer(static fn(): int => 42));
     }
 
-    public function testApiKey(): void
+    #[Test]
+    public function apiKey(): void
     {
         $transport = new RecordingTransport();
 
@@ -55,12 +60,14 @@ final class AuthInterceptorTest extends TestCase
         self::assertNull($transport->requests[1]->header('X-API-Key'));
     }
 
-    public function testBasic(): void
+    #[Test]
+    public function basic(): void
     {
         self::assertSame('Basic ' . base64_encode('svc-user:p@ss:word'), $this->authorization(AuthInterceptor::basic('svc-user', 'p@ss:word')));
     }
 
-    public function testABasicUserNameCannotHoldAColon(): void
+    #[Test]
+    public function aBasicUserNameCannotHoldAColon(): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionMessage('a Basic user name cannot contain a colon');
@@ -68,7 +75,8 @@ final class AuthInterceptorTest extends TestCase
         AuthInterceptor::basic('svc:user', 'secret');
     }
 
-    public function testFromProviderAsksForTheEndpointsCredentials(): void
+    #[Test]
+    public function fromProviderAsksForTheEndpointsCredentials(): void
     {
         $endpoint = new ServiceEndpoint(host: 'vault.internal', port: 443, protocol: Protocol::Http);
         $provider = new class implements CredentialProvider {
@@ -90,7 +98,8 @@ final class AuthInterceptorTest extends TestCase
         self::assertSame(['Authorization' => 'Bearer from-vault', 'X-Tenant' => 'acme'], $transport->last()->headers);
     }
 
-    public function testATokenSourceRefreshesOnceAfterA401(): void
+    #[Test]
+    public function aTokenSourceRefreshesOnceAfterA401(): void
     {
         $source = new FakeTokenSource();
         $transport = new RecordingTransport(new ServiceResponse(statusCode: 401, body: null), new ServiceResponse(statusCode: 200, body: 'ok'));
@@ -102,7 +111,8 @@ final class AuthInterceptorTest extends TestCase
         self::assertSame(['ledger', 'ledger'], $source->audiences);
     }
 
-    public function testASecond401IsReturned(): void
+    #[Test]
+    public function aSecond401IsReturned(): void
     {
         $transport = RecordingTransport::answering(401);
 
@@ -112,7 +122,8 @@ final class AuthInterceptorTest extends TestCase
         self::assertCount(2, $transport->requests);
     }
 
-    public function testNoRefreshWithoutA401(): void
+    #[Test]
+    public function noRefreshWithoutA401(): void
     {
         $source = new FakeTokenSource();
         $transport = RecordingTransport::answering(403);
@@ -123,7 +134,8 @@ final class AuthInterceptorTest extends TestCase
         self::assertSame(['ledger'], $source->audiences);
     }
 
-    public function testStaticCredentialsDoNotRetryA401(): void
+    #[Test]
+    public function staticCredentialsDoNotRetryA401(): void
     {
         $transport = RecordingTransport::answering(401);
 
@@ -132,7 +144,8 @@ final class AuthInterceptorTest extends TestCase
         self::assertCount(1, $transport->requests);
     }
 
-    public function testCustomHeadersSeeTheRequest(): void
+    #[Test]
+    public function customHeadersSeeTheRequest(): void
     {
         $transport = new RecordingTransport();
 
@@ -142,7 +155,8 @@ final class AuthInterceptorTest extends TestCase
         self::assertSame(hash('sha256', 'ledger'), $transport->last()->header('X-Signature'));
     }
 
-    public function testAProviderMustReturnHeaderNamesMappedToStrings(): void
+    #[Test]
+    public function aProviderMustReturnHeaderNamesMappedToStrings(): void
     {
         foreach ([static fn(): string => 'Authorization: x', static fn(): array => ['X-Count' => 3], static fn(): array => ['no-name']] as $provider) {
             try {
@@ -154,7 +168,8 @@ final class AuthInterceptorTest extends TestCase
         }
     }
 
-    public function testACredentialWithALineBreakIsRejectedWithoutBeingEchoed(): void
+    #[Test]
+    public function aCredentialWithALineBreakIsRejectedWithoutBeingEchoed(): void
     {
         try {
             $this->authorization(AuthInterceptor::bearer("abc\r\nX-Admin: 1"));
@@ -165,7 +180,8 @@ final class AuthInterceptorTest extends TestCase
         }
     }
 
-    public function testSecretsStayOutOfStackTraces(): void
+    #[Test]
+    public function secretsStayOutOfStackTraces(): void
     {
         $parameters = new \ReflectionMethod(AuthInterceptor::class, 'basic')->getParameters();
 

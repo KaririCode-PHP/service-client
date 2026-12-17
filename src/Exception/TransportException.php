@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\ServiceClient\Exception;
 
 use KaririCode\Exception\RuntimeException as RuntimeBase;
+use KaririCode\Exception\ErrorCode;
 
 // ── Exception: TransportException ────────────────────────────────────
 // A call that could not complete: connection, timeout, I/O.
@@ -42,34 +43,153 @@ use KaririCode\Exception\RuntimeException as RuntimeBase;
  */
 final class TransportException extends RuntimeBase implements ServiceClientException
 {
-    public static function connectionFailed(string $service, string $reason): self
+    /** The service the call was for. */
+    public private(set) string $service = '';
+
+    /** The seconds the service had to answer. */
+    public private(set) ?float $seconds = null;
+
+    /** The status the service answered a stream request with. */
+    public private(set) ?int $status = null;
+
+    /** The response size limit, in bytes. */
+    public private(set) ?int $limit = null;
+
+    /**
+     * @deprecated 5.1.0 Private in 6.0.0: build it through its named constructors (Specification 4.8.1 §8.4; ADR-012).
+     */
+    public function __construct(ErrorCode $errorCode, string $message, ?\Throwable $previous = null)
     {
-        return new self(ScCode::ConnectionFailed, 'Connection to service ' . self::quote($service) . " failed: {$reason}.");
+        parent::__construct(errorCode: $errorCode, message: $message, previous: $previous);
+    }
+
+    public static function channelNotOpened(string $service): self
+    {
+        $failed = new self(ScCode::ConnectionFailed, 'Connection to service ' . self::quote($service) . ' failed: an interceptor answered without opening the channel.');
+        $failed->service = $service;
+
+        return $failed;
+    }
+
+    public static function streamNotOpened(string $service, ?\Throwable $previous = null): self
+    {
+        $failed = new self(errorCode: ScCode::ConnectionFailed, message: 'Connection to service ' . self::quote($service) . ' failed (the previous exception says why).', previous: $previous);
+        $failed->service = $service;
+
+        return $failed;
     }
 
     public static function timeout(string $service, float $seconds): self
     {
-        return new self(ScCode::Timeout, 'Service ' . self::quote($service) . ' did not answer within ' . self::seconds($seconds) . ' s.');
+        $timeout = new self(ScCode::Timeout, 'Service ' . self::quote($service) . ' did not answer within ' . self::seconds($seconds) . ' s.');
+        $timeout->service = $service;
+        $timeout->seconds = $seconds;
+
+        return $timeout;
     }
 
-    public static function transportError(string $service, string $reason, ?\Throwable $previous = null): self
+    public static function notAnEventStream(string $service): self
     {
-        return new self(errorCode: ScCode::TransportError, message: 'Transport error calling service ' . self::quote($service) . ": {$reason}.", previous: $previous);
+        $failed = new self(errorCode: ScCode::TransportError, message: 'Transport error calling service ' . self::quote($service) . ': the response is not a text/event-stream.');
+        $failed->service = $service;
+
+        return $failed;
+    }
+
+    public static function webSocketFactoryMissing(string $service): self
+    {
+        $failed = new self(errorCode: ScCode::TransportError, message: 'Transport error calling service ' . self::quote($service) . ': no WebSocket channel factory is configured.');
+        $failed->service = $service;
+
+        return $failed;
+    }
+
+    public static function webSocketFactoryReturnedNoChannel(string $service): self
+    {
+        $failed = new self(errorCode: ScCode::TransportError, message: 'Transport error calling service ' . self::quote($service) . ': the WebSocket channel factory did not return a Channel.');
+        $failed->service = $service;
+
+        return $failed;
+    }
+
+    public static function grpcInvokerMissing(string $service): self
+    {
+        $failed = new self(errorCode: ScCode::TransportError, message: 'Transport error calling service ' . self::quote($service) . ': no gRPC invoker is configured.');
+        $failed->service = $service;
+
+        return $failed;
+    }
+
+    public static function grpcInvokerFailed(string $service, ?\Throwable $previous = null): self
+    {
+        $failed = new self(errorCode: ScCode::TransportError, message: 'Transport error calling service ' . self::quote($service) . ': the gRPC invoker failed.', previous: $previous);
+        $failed->service = $service;
+
+        return $failed;
+    }
+
+    public static function grpcStatusMissing(string $service): self
+    {
+        $failed = new self(errorCode: ScCode::TransportError, message: 'Transport error calling service ' . self::quote($service) . ': the gRPC invoker returned no status code.');
+        $failed->service = $service;
+
+        return $failed;
+    }
+
+    public static function bodyNotRead(string $service): self
+    {
+        $failed = new self(errorCode: ScCode::TransportError, message: 'Transport error calling service ' . self::quote($service) . ': the response body could not be read.');
+        $failed->service = $service;
+
+        return $failed;
     }
 
     public static function streamRejected(string $service, int $status): self
     {
-        return new self(ScCode::StreamRejected, 'Service ' . self::quote($service) . " answered the stream request with status {$status}.");
+        $rejected = new self(ScCode::StreamRejected, 'Service ' . self::quote($service) . " answered the stream request with status {$status}.");
+        $rejected->service = $service;
+        $rejected->status = $status;
+
+        return $rejected;
     }
 
     public static function responseTooLarge(string $service, int $limit): self
     {
-        return new self(ScCode::ResponseTooLarge, 'Response of service ' . self::quote($service) . " exceeds {$limit} bytes.");
+        $tooLarge = new self(ScCode::ResponseTooLarge, 'Response of service ' . self::quote($service) . " exceeds {$limit} bytes.");
+        $tooLarge->service = $service;
+        $tooLarge->limit = $limit;
+
+        return $tooLarge;
     }
 
     public static function channelClosed(string $service): self
     {
-        return new self(ScCode::ChannelClosed, 'Channel to service ' . self::quote($service) . ' is closed.');
+        $closed = new self(ScCode::ChannelClosed, 'Channel to service ' . self::quote($service) . ' is closed.');
+        $closed->service = $service;
+
+        return $closed;
+    }
+
+    /**
+     * @deprecated 5.1.0 Removed in 6.0.0: use the named constructor of the rule, such as channelNotOpened(); a reason from PHP goes in the previous exception (E-047) (Specification 4.8.1 §8.4; ADR-012).
+     */
+    public static function connectionFailed(string $service, string $reason): self
+    {
+        $failed = new self(ScCode::ConnectionFailed, 'Connection to service ' . self::quote($service) . " failed: {$reason}.");
+        $failed->service = $service;
+
+        return $failed;
+    }
+
+    /**
+     * @deprecated 5.1.0 Removed in 6.0.0: use the named constructor of the rule, such as grpcInvokerMissing() (Specification 4.8.1 §8.4; ADR-012).
+     */
+    public static function transportError(string $service, string $reason, ?\Throwable $previous = null): self
+    {
+        $failed = new self(errorCode: ScCode::TransportError, message: 'Transport error calling service ' . self::quote($service) . ": {$reason}.", previous: $previous);
+        $failed->service = $service;
+
+        return $failed;
     }
 
     private static function seconds(float $seconds): string

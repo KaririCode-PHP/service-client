@@ -15,13 +15,15 @@ use KaririCode\ServiceClient\Tests\Unit\Double\FakeClock;
 use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class SmallInterceptorsTest extends TestCase
 {
     // ── Timeout ──────────────────────────────────────────────────────────
 
-    public function testTimeoutGivesTheDefaultToARequestWithoutOne(): void
+    #[Test]
+    public function timeoutGivesTheDefaultToARequestWithoutOne(): void
     {
         $transport = new RecordingTransport();
         $timeout = new TimeoutInterceptor(5.0);
@@ -33,7 +35,8 @@ final class SmallInterceptorsTest extends TestCase
         self::assertSame([5.0, 1.5, 30.0], array_map(static fn(ServiceRequest $sent): ?float => $sent->timeoutSeconds, $transport->requests));
     }
 
-    public function testTimeoutMustBePositive(): void
+    #[Test]
+    public function timeoutMustBePositive(): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionMessage('Invalid TimeoutInterceptor configuration: the default timeout must be greater than zero.');
@@ -43,7 +46,8 @@ final class SmallInterceptorsTest extends TestCase
 
     // ── Tracing ──────────────────────────────────────────────────────────
 
-    public function testTracingSendsATraceparentAndReportsTheTraceId(): void
+    #[Test]
+    public function tracingSendsATraceparentAndReportsTheTraceId(): void
     {
         $transport = new RecordingTransport();
 
@@ -56,7 +60,8 @@ final class SmallInterceptorsTest extends TestCase
         self::assertSame('4bf92f3577b34da6a3ce929d0e0e4736', $response->metadata['trace_id']);
     }
 
-    public function testTracingStartsANewTraceWithoutAValidId(): void
+    #[Test]
+    public function tracingStartsANewTraceWithoutAValidId(): void
     {
         $providers = [null, static fn(): ?string => null, static fn(): string => 'not-hex', static fn(): string => str_repeat('0', 32), static fn(): string => strtoupper('4bf92f3577b34da6a3ce929d0e0e4736'), static fn(): int => 7];
         $ids = [];
@@ -74,7 +79,8 @@ final class SmallInterceptorsTest extends TestCase
         self::assertCount(count($ids), array_unique($ids), 'each call without an id starts its own trace');
     }
 
-    public function testEachCallGetsItsOwnSpan(): void
+    #[Test]
+    public function eachCallGetsItsOwnSpan(): void
     {
         $transport = new RecordingTransport();
         $tracing = TracingInterceptor::w3c();
@@ -87,7 +93,8 @@ final class SmallInterceptorsTest extends TestCase
 
     // ── Logging ──────────────────────────────────────────────────────────
 
-    public function testLoggingMeasuresTheCallInMilliseconds(): void
+    #[Test]
+    public function loggingMeasuresTheCallInMilliseconds(): void
     {
         $entries = [];
         $logging = new LoggingInterceptor(static function (string $message, array $context) use (&$entries): void {
@@ -107,7 +114,8 @@ final class SmallInterceptorsTest extends TestCase
         self::assertSame(round($duration, 2), $duration);
     }
 
-    public function testLoggingRecordsACompletedCall(): void
+    #[Test]
+    public function loggingRecordsACompletedCall(): void
     {
         $entries = [];
         $logging = new LoggingInterceptor(static function (string $message, array $context) use (&$entries): void {
@@ -127,7 +135,8 @@ final class SmallInterceptorsTest extends TestCase
         self::assertArrayNotHasKey('error', $context);
     }
 
-    public function testLoggingRecordsAFailedCallAndRethrows(): void
+    #[Test]
+    public function loggingRecordsAFailedCallAndRethrows(): void
     {
         $entries = [];
         $failure = TransportException::timeout('payments', 1.0);
@@ -152,7 +161,8 @@ final class SmallInterceptorsTest extends TestCase
 
     // ── Rate limit ───────────────────────────────────────────────────────
 
-    public function testTheBucketAdmitsItsCapacityAtOnceThenWaits(): void
+    #[Test]
+    public function theBucketAdmitsItsCapacityAtOnceThenWaits(): void
     {
         $clock = new FakeClock();
         $limit = new RateLimitInterceptor(maxTokens: 3.0, refillRate: 2.0, clock: $clock->reader(), sleep: $clock->sleeper());
@@ -169,7 +179,8 @@ final class SmallInterceptorsTest extends TestCase
         self::assertCount(4, $transport->requests);
     }
 
-    public function testAFractionalWaitRoundsUp(): void
+    #[Test]
+    public function aFractionalWaitRoundsUp(): void
     {
         $clock = new FakeClock();
         $limit = new RateLimitInterceptor(maxTokens: 1.0, refillRate: 3.0, clock: $clock->reader(), sleep: $clock->sleeper());
@@ -180,7 +191,8 @@ final class SmallInterceptorsTest extends TestCase
         self::assertSame([333_334], $clock->sleeps);
     }
 
-    public function testTheDefaultClockCountsSeconds(): void
+    #[Test]
+    public function theDefaultClockCountsSeconds(): void
     {
         $sleeps = [];
         $limit = new RateLimitInterceptor(maxTokens: 1.0, refillRate: 1.0, sleep: static function (int $microseconds) use (&$sleeps): void {
@@ -195,7 +207,8 @@ final class SmallInterceptorsTest extends TestCase
         self::assertLessThanOrEqual(1_000_000, $sleeps[0]);
     }
 
-    public function testTheDefaultSleeperWaits(): void
+    #[Test]
+    public function theDefaultSleeperWaits(): void
     {
         $limit = new RateLimitInterceptor(maxTokens: 1.0, refillRate: 50.0);
         $start = hrtime(true);
@@ -206,7 +219,8 @@ final class SmallInterceptorsTest extends TestCase
         self::assertGreaterThanOrEqual(15.0, (hrtime(true) - $start) / 1_000_000);
     }
 
-    public function testTheBucketRefillsWithTime(): void
+    #[Test]
+    public function theBucketRefillsWithTime(): void
     {
         $clock = new FakeClock();
         $limit = new RateLimitInterceptor(maxTokens: 2.0, refillRate: 1.0, clock: $clock->reader(), sleep: $clock->sleeper());
@@ -222,7 +236,8 @@ final class SmallInterceptorsTest extends TestCase
         self::assertSame([500_000], $clock->sleeps);
     }
 
-    public function testTheBucketNeverHoldsMoreThanItsCapacity(): void
+    #[Test]
+    public function theBucketNeverHoldsMoreThanItsCapacity(): void
     {
         $clock = new FakeClock();
         $limit = new RateLimitInterceptor(maxTokens: 1.0, refillRate: 1.0, clock: $clock->reader(), sleep: $clock->sleeper());
@@ -234,7 +249,8 @@ final class SmallInterceptorsTest extends TestCase
         self::assertSame([1_000_000], $clock->sleeps);
     }
 
-    public function testTheDefaultBucketDoesNotWaitForItsFirstCalls(): void
+    #[Test]
+    public function theDefaultBucketDoesNotWaitForItsFirstCalls(): void
     {
         $limit = new RateLimitInterceptor(maxTokens: 2.0, refillRate: 1000.0);
         $start = hrtime(true);
@@ -246,7 +262,8 @@ final class SmallInterceptorsTest extends TestCase
         self::assertLessThan(500.0, (hrtime(true) - $start) / 1_000_000);
     }
 
-    public function testTheBucketRejectsAnEmptyCapacityOrRate(): void
+    #[Test]
+    public function theBucketRejectsAnEmptyCapacityOrRate(): void
     {
         foreach ([[0.5, 1.0], [1.0, 0.0]] as [$capacity, $rate]) {
             try {

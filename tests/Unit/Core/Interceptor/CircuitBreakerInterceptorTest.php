@@ -15,6 +15,7 @@ use KaririCode\ServiceClient\Tests\Unit\Double\FakeClock;
 use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class CircuitBreakerInterceptorTest extends TestCase
@@ -27,7 +28,8 @@ final class CircuitBreakerInterceptorTest extends TestCase
         $this->clock = new FakeClock();
     }
 
-    public function testOpensAfterTheThresholdOfServerErrors(): void
+    #[Test]
+    public function opensAfterTheThresholdOfServerErrors(): void
     {
         $breaker = $this->breaker(threshold: 3);
         $failing = RecordingTransport::answering(503);
@@ -47,7 +49,8 @@ final class CircuitBreakerInterceptorTest extends TestCase
         }
     }
 
-    public function testTransportAndResponseFailuresCount(): void
+    #[Test]
+    public function transportAndResponseFailuresCount(): void
     {
         $breaker = $this->breaker(threshold: 2);
         $failing = new RecordingTransport(TransportException::connectionFailed('payments', 'refused'), ResponseException::notDecodable('Syntax error'));
@@ -66,7 +69,8 @@ final class CircuitBreakerInterceptorTest extends TestCase
         $breaker->intercept($this->request(), RecordingTransport::answering(200)->send(...));
     }
 
-    public function testExceptionsFromOutsideThePackageCount(): void
+    #[Test]
+    public function exceptionsFromOutsideThePackageCount(): void
     {
         $breaker = $this->breaker(threshold: 1);
 
@@ -80,7 +84,8 @@ final class CircuitBreakerInterceptorTest extends TestCase
         $breaker->intercept($this->request(), RecordingTransport::answering(200)->send(...));
     }
 
-    public function testTheCallersOwnMistakesDoNotCount(): void
+    #[Test]
+    public function theCallersOwnMistakesDoNotCount(): void
     {
         $breaker = $this->breaker(threshold: 1);
         $invalid = new RecordingTransport(RequestException::invalidPath());
@@ -95,7 +100,8 @@ final class CircuitBreakerInterceptorTest extends TestCase
         self::assertSame(200, $breaker->intercept($this->request(), RecordingTransport::answering(200)->send(...))->statusCode);
     }
 
-    public function testASuccessResetsTheCount(): void
+    #[Test]
+    public function aSuccessResetsTheCount(): void
     {
         $breaker = $this->breaker(threshold: 2);
 
@@ -106,7 +112,8 @@ final class CircuitBreakerInterceptorTest extends TestCase
         self::assertSame(200, $breaker->intercept($this->request(), RecordingTransport::answering(200)->send(...))->statusCode, 'a 4xx is a success for the circuit');
     }
 
-    public function testCircuitsAreKeptPerService(): void
+    #[Test]
+    public function circuitsAreKeptPerService(): void
     {
         $breaker = $this->breaker(threshold: 1);
         $breaker->intercept($this->request('payments'), RecordingTransport::answering(500)->send(...));
@@ -118,7 +125,8 @@ final class CircuitBreakerInterceptorTest extends TestCase
         $breaker->intercept($this->request('payments'), RecordingTransport::answering(200)->send(...));
     }
 
-    public function testRetryAfterCountsDownAndNeverReachesZero(): void
+    #[Test]
+    public function retryAfterCountsDownAndNeverReachesZero(): void
     {
         $breaker = $this->breaker(threshold: 1, openSeconds: 10.0);
         $breaker->intercept($this->request(), RecordingTransport::answering(500)->send(...));
@@ -130,7 +138,8 @@ final class CircuitBreakerInterceptorTest extends TestCase
         self::assertSame(1, $this->rejection($breaker)->retryAfterSeconds, '0.1 s left is still a second');
     }
 
-    public function testAfterTheOpenDurationOneTrialClosesTheCircuit(): void
+    #[Test]
+    public function afterTheOpenDurationOneTrialClosesTheCircuit(): void
     {
         $breaker = $this->breaker(threshold: 2, openSeconds: 5.0);
         $breaker->intercept($this->request(), RecordingTransport::answering(500)->send(...));
@@ -143,7 +152,8 @@ final class CircuitBreakerInterceptorTest extends TestCase
         self::assertSame(200, $breaker->intercept($this->request(), RecordingTransport::answering(200)->send(...))->statusCode, 'closed again: one failure is below the threshold');
     }
 
-    public function testAFailedTrialReopensTheCircuit(): void
+    #[Test]
+    public function aFailedTrialReopensTheCircuit(): void
     {
         $breaker = $this->breaker(threshold: 3, openSeconds: 5.0);
 
@@ -157,7 +167,8 @@ final class CircuitBreakerInterceptorTest extends TestCase
         self::assertSame(5, $this->rejection($breaker)->retryAfterSeconds);
     }
 
-    public function testRejectsAThresholdBelowOneOrADurationOfZero(): void
+    #[Test]
+    public function rejectsAThresholdBelowOneOrADurationOfZero(): void
     {
         foreach ([[0, 30.0], [5, 0.0]] as [$threshold, $seconds]) {
             try {
@@ -169,7 +180,8 @@ final class CircuitBreakerInterceptorTest extends TestCase
         }
     }
 
-    public function testTheDefaultThresholdIsFiveFailures(): void
+    #[Test]
+    public function theDefaultThresholdIsFiveFailures(): void
     {
         $breaker = new CircuitBreakerInterceptor(clock: $this->clock->reader());
 
@@ -186,7 +198,8 @@ final class CircuitBreakerInterceptorTest extends TestCase
         self::assertSame(30, $this->rejection($breaker)->retryAfterSeconds);
     }
 
-    public function testTheDefaultClockIsMonotonic(): void
+    #[Test]
+    public function theDefaultClockIsMonotonic(): void
     {
         $breaker = new CircuitBreakerInterceptor(failureThreshold: 1, openDurationSeconds: 60.0);
         $breaker->intercept($this->request(), RecordingTransport::answering(500)->send(...));

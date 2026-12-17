@@ -19,6 +19,7 @@ use KaririCode\ServiceClient\ValueObject\Backoff;
 use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /** A whole client — resolver, interceptors, transports — against PHP's built-in web server. */
@@ -38,7 +39,8 @@ final class ServiceClientTest extends TestCase
         self::$server->stop();
     }
 
-    public function testACallRetriesA503AndCarriesCredentialsAndTrace(): void
+    #[Test]
+    public function aCallRetriesA503AndCarriesCredentialsAndTrace(): void
     {
         $key = bin2hex(random_bytes(6));
         $client = $this->client();
@@ -58,7 +60,8 @@ final class ServiceClientTest extends TestCase
         @unlink(sys_get_temp_dir() . '/kariricode-sc-flaky-' . $key);
     }
 
-    public function testAStreamThroughTheClient(): void
+    #[Test]
+    public function aStreamThroughTheClient(): void
     {
         $bodies = array_map(static fn(ServiceResponse $event): mixed => $event->body, iterator_to_array($this->client()->stream(ServiceRequest::sse('events', '/sse')), false));
 

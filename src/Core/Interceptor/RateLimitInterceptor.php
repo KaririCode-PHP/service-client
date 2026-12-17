@@ -64,7 +64,7 @@ final class RateLimitInterceptor implements Interceptor
         ?\Closure $sleep = null,
     ) {
         if ($maxTokens < 1.0 || $refillRate <= 0.0) {
-            throw ConfigurationException::invalidConfiguration('RateLimitInterceptor', 'the capacity must be at least 1 and the refill rate greater than zero');
+            throw ConfigurationException::rateLimitSettingsInvalid();
         }
 
         $this->clock = $clock ?? static fn(): float => (float) hrtime(true) / 1e9;

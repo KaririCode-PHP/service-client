@@ -9,11 +9,13 @@ use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\Exception\RequestException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ServiceRequestTest extends TestCase
 {
-    public function testHttp(): void
+    #[Test]
+    public function http(): void
     {
         $request = ServiceRequest::http('payments', 'POST', '/charges', ['amount' => 100]);
 
@@ -26,7 +28,8 @@ final class ServiceRequestTest extends TestCase
         self::assertNull($request->timeoutSeconds);
     }
 
-    public function testRpc(): void
+    #[Test]
+    public function rpc(): void
     {
         $request = ServiceRequest::rpc('users', '/users.UserService/Get', ['id' => 7]);
 
@@ -36,7 +39,8 @@ final class ServiceRequestTest extends TestCase
         self::assertSame([], $request->metadata);
     }
 
-    public function testGraphql(): void
+    #[Test]
+    public function graphql(): void
     {
         $request = ServiceRequest::graphql('catalog', 'query { products { id } }', ['first' => 10]);
 
@@ -46,7 +50,8 @@ final class ServiceRequestTest extends TestCase
         self::assertSame(['query' => '{ a }', 'variables' => null], ServiceRequest::graphql('catalog', '{ a }')->payload);
     }
 
-    public function testSse(): void
+    #[Test]
+    public function sse(): void
     {
         $request = ServiceRequest::sse('events', '/stream');
 
@@ -56,7 +61,8 @@ final class ServiceRequestTest extends TestCase
         self::assertNull($request->payload);
     }
 
-    public function testWebSocketOpensWithAGet(): void
+    #[Test]
+    public function webSocketOpensWithAGet(): void
     {
         $request = ServiceRequest::websocket('chat', '/ws');
 
@@ -65,7 +71,8 @@ final class ServiceRequestTest extends TestCase
         self::assertSame(['path' => '/ws'], $request->metadata);
     }
 
-    public function testWithHeadersMergesAndLeavesTheOriginalUntouched(): void
+    #[Test]
+    public function withHeadersMergesAndLeavesTheOriginalUntouched(): void
     {
         $original = new ServiceRequest(service: 'svc', method: 'GET', protocol: Protocol::Http, headers: ['Accept' => 'application/json']);
         $derived = $original->withHeaders(['X-Request-Id' => 'abc']);
@@ -74,7 +81,8 @@ final class ServiceRequestTest extends TestCase
         self::assertSame(['Accept' => 'application/json', 'X-Request-Id' => 'abc'], $derived->headers);
     }
 
-    public function testWithHeadersReplacesANameInAnyCase(): void
+    #[Test]
+    public function withHeadersReplacesANameInAnyCase(): void
     {
         $request = new ServiceRequest(service: 'svc', method: 'GET', protocol: Protocol::Http, headers: ['authorization' => 'Bearer old', 'Accept' => '*/*'])
             ->withHeaders(['Authorization' => 'Bearer new']);
@@ -82,7 +90,8 @@ final class ServiceRequestTest extends TestCase
         self::assertSame(['Accept' => '*/*', 'Authorization' => 'Bearer new'], $request->headers);
     }
 
-    public function testHeaderIsMatchedWithoutRegardToCase(): void
+    #[Test]
+    public function headerIsMatchedWithoutRegardToCase(): void
     {
         $request = new ServiceRequest(service: 'svc', method: 'GET', protocol: Protocol::Http, headers: ['Idempotency-Key' => 'k1']);
 
@@ -91,7 +100,8 @@ final class ServiceRequestTest extends TestCase
         self::assertNull($request->header('Authorization'));
     }
 
-    public function testWithTimeoutAndWithMetadataKeepTheRest(): void
+    #[Test]
+    public function withTimeoutAndWithMetadataKeepTheRest(): void
     {
         $request = ServiceRequest::http('svc', 'PUT', '/a', 'body')->withHeaders(['X-A' => '1']);
         $timed = $request->withTimeout(2.5);
@@ -124,7 +134,8 @@ final class ServiceRequestTest extends TestCase
 
     /** @param array<string, string> $headers */
     #[DataProvider('invalidHeaders')]
-    public function testRejectsHeadersThatCouldInjectALine(array $headers): void
+    #[Test]
+    public function rejectsHeadersThatCouldInjectALine(array $headers): void
     {
         try {
             new ServiceRequest(service: 'svc', method: 'GET', protocol: Protocol::Http, headers: $headers);
@@ -136,7 +147,8 @@ final class ServiceRequestTest extends TestCase
         }
     }
 
-    public function testWithHeadersValidatesToo(): void
+    #[Test]
+    public function withHeadersValidatesToo(): void
     {
         $this->expectException(RequestException::class);
         $this->expectExceptionCode(6470);
@@ -144,7 +156,8 @@ final class ServiceRequestTest extends TestCase
         ServiceRequest::http('svc', 'GET', '/')->withHeaders(['X-Tenant' => "a\nb"]);
     }
 
-    public function testATabAndNonAsciiTextAreValidValues(): void
+    #[Test]
+    public function aTabAndNonAsciiTextAreValidValues(): void
     {
         $request = new ServiceRequest(service: 'svc', method: 'GET', protocol: Protocol::Http, headers: ['X-Note' => "a\tb", 'X-Name' => 'São Paulo']);
 
@@ -152,7 +165,8 @@ final class ServiceRequestTest extends TestCase
         self::assertSame('São Paulo', $request->header('x-name'));
     }
 
-    public function testATimeoutMustBePositive(): void
+    #[Test]
+    public function aTimeoutMustBePositive(): void
     {
         foreach ([0.0, -1.0] as $timeout) {
             try {

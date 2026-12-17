@@ -83,7 +83,7 @@ final readonly class AuthInterceptor implements Interceptor
     public static function basic(string $username, #[\SensitiveParameter] string $password): self
     {
         if (str_contains($username, ':')) {
-            throw ConfigurationException::invalidConfiguration('AuthInterceptor', 'a Basic user name cannot contain a colon');
+            throw ConfigurationException::basicUserHasAColon();
         }
 
         $credentials = base64_encode($username . ':' . $password);
@@ -120,14 +120,13 @@ final readonly class AuthInterceptor implements Interceptor
      */
     private function headersFrom(\Closure $provider, ServiceRequest $request): array
     {
-        /** @var mixed $headers checked below */
         $headers = $provider($request);
 
         if (!is_array($headers) || !array_all($headers, static fn(mixed $value, int|string $name): bool => is_string($name) && is_string($value))) {
-            throw ConfigurationException::invalidConfiguration('AuthInterceptor', 'the header provider must return header names mapped to strings');
+            throw ConfigurationException::headerProviderMalformed();
         }
 
-        /** @var array<string, string> $headers */
+        /** @var array<string, string> $headers the analysers do not narrow an array from array_all() over its keys and values (E-077) */
         return $headers;
     }
 
@@ -135,7 +134,7 @@ final readonly class AuthInterceptor implements Interceptor
     private static function text(mixed $token): string
     {
         if (!is_string($token)) {
-            throw ConfigurationException::invalidConfiguration('AuthInterceptor', 'the token closure must return a string');
+            throw ConfigurationException::tokenNotAString();
         }
 
         return $token;

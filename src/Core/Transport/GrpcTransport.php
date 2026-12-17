@@ -56,19 +56,19 @@ final readonly class GrpcTransport implements Transport
     public function send(ServiceRequest $request): ServiceResponse
     {
         if ($this->invoker === null) {
-            throw TransportException::transportError($request->service, 'no gRPC invoker is configured');
+            throw TransportException::grpcInvokerMissing($request->service);
         }
 
         $target = sprintf('%s:%s', $this->metadata($request, '_host'), $this->metadata($request, '_port'));
         $start = hrtime(true);
 
         try {
-            /** @var mixed $result an invoker's answer is checked below */
+            /** @var mixed $result Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
             $result = ($this->invoker)($target, $request->method, $request->payload, $request->headers);
         } catch (ServiceClientException $exception) {
             throw $exception;
         } catch (\Throwable $exception) {
-            throw TransportException::transportError(service: $request->service, reason: 'the gRPC invoker failed', previous: $exception);
+            throw TransportException::grpcInvokerFailed(service: $request->service, previous: $exception);
         }
 
         $unpacked = $this->unpack(result: $result, request: $request);
@@ -89,7 +89,7 @@ final readonly class GrpcTransport implements Transport
 
     private function metadata(ServiceRequest $request, string $key): string
     {
-        /** @var mixed $value metadata is untyped */
+        /** @var mixed $value metadata is untyped; Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         $value = $request->metadata[$key] ?? '';
 
         return is_scalar($value) ? (string) $value : '';
@@ -104,16 +104,16 @@ final readonly class GrpcTransport implements Transport
      */
     private function unpack(mixed $result, ServiceRequest $request): array
     {
-        /** @var mixed $status checked below */
+        /** @var mixed $status Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         $status = is_array($result) ? ($result[1] ?? null) : null;
         $fields = is_object($status) ? get_object_vars($status) : [];
         $code = $fields['code'] ?? null;
 
         if (!is_array($result) || !is_int($code)) {
-            throw TransportException::transportError($request->service, 'the gRPC invoker returned no status code');
+            throw TransportException::grpcStatusMissing($request->service);
         }
 
-        /** @var mixed $details checked below */
+        /** @var mixed $details Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         $details = $fields['details'] ?? '';
 
         return [$result[0] ?? null, $code, is_string($details) ? $details : ''];

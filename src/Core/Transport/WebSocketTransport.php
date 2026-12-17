@@ -47,14 +47,13 @@ final readonly class WebSocketTransport implements BidirectionalTransport
     public function connect(ServiceRequest $request): Channel
     {
         if ($this->channelFactory === null) {
-            throw TransportException::transportError($request->service, 'no WebSocket channel factory is configured');
+            throw TransportException::webSocketFactoryMissing($request->service);
         }
 
-        /** @var mixed $channel checked below */
         $channel = ($this->channelFactory)($request);
 
         if (!$channel instanceof Channel) {
-            throw TransportException::transportError($request->service, 'the WebSocket channel factory did not return a Channel');
+            throw TransportException::webSocketFactoryReturnedNoChannel($request->service);
         }
 
         return $channel;

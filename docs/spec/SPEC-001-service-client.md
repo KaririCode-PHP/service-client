@@ -111,7 +111,14 @@ pipeline. Unary and stream interceptors are separate lists.
 | 6491 | ConfigurationException | Configuration | invalid endpoint |
 
 Messages start with `[SC_<code>]` and carry no header value, payload,
-body or URL.
+body or URL, no rejected port, method or header name, and no message of
+PHP's JSON functions or stream wrapper: those reasons are in the previous
+exception. Each named constructor states one rule (ADR-012); a handler
+reads the typed properties (`$service`, `$protocol`, `$pattern`,
+`$component`, `$header`, `$seconds`, `$status`, `$limit`).
+`invalidConfiguration()`, `invalidEndpoint()`, `connectionFailed()`,
+`transportError()`, `invalidHeader()`, `invalidMethod()`,
+`payloadNotEncodable()` and `notDecodable()` are deprecated until 6.0.0.
 
 ## 9. Resilience
 

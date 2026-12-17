@@ -6,6 +6,7 @@ namespace KaririCode\ServiceClient\Exception;
 
 use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Exception\ProtocolException as ProtocolBase;
+use KaririCode\Exception\ErrorCode;
 
 // ── Exception: ResponseException ─────────────────────────────────────
 // A response body that does not follow its format.
@@ -45,6 +46,22 @@ use KaririCode\Exception\ProtocolException as ProtocolBase;
  */
 final class ResponseException extends ProtocolBase implements ServiceClientException, Runtime
 {
+    /**
+     * @deprecated 5.1.0 Private in 6.0.0: build it through its named constructors (Specification 4.8.1 §8.4; ADR-012).
+     */
+    public function __construct(ErrorCode $errorCode, string $message, ?\Throwable $previous = null)
+    {
+        parent::__construct(errorCode: $errorCode, message: $message, previous: $previous);
+    }
+
+    public static function bodyNotJson(?\Throwable $previous = null): self
+    {
+        return new self(errorCode: ScCode::ResponseNotDecodable, message: 'Response body is not valid JSON (the previous exception says why).', previous: $previous);
+    }
+
+    /**
+     * @deprecated 5.1.0 Removed in 6.0.0: use bodyNotJson(); the decoder's reason goes in the previous exception (E-047) (Specification 4.8.1 §8.4; ADR-012).
+     */
     public static function notDecodable(string $reason, ?\Throwable $previous = null): self
     {
         return new self(errorCode: ScCode::ResponseNotDecodable, message: "Response body is not valid JSON: {$reason}.", previous: $previous);

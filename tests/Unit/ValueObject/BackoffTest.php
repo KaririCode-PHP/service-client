@@ -7,30 +7,35 @@ namespace KaririCode\ServiceClient\Tests\Unit\ValueObject;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\ValueObject\Backoff;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class BackoffTest extends TestCase
 {
-    public function testWithoutJitterTheDelaysGrowByTheMultiplierUpToTheCap(): void
+    #[Test]
+    public function withoutJitterTheDelaysGrowByTheMultiplierUpToTheCap(): void
     {
         $backoff = new Backoff(baseDelayMs: 100, multiplier: 2.0, maxDelayMs: 1_000, jitter: 0.0);
 
         self::assertSame([100, 100, 200, 400, 800, 1_000, 1_000], array_map($backoff->delayMilliseconds(...), [0, 1, 2, 3, 4, 5, 6]));
     }
 
-    public function testAFractionalMultiplier(): void
+    #[Test]
+    public function aFractionalMultiplier(): void
     {
         $backoff = new Backoff(baseDelayMs: 100, multiplier: 1.5, maxDelayMs: 10_000, jitter: 0.0);
 
         self::assertSame([100, 150, 225, 337], array_map($backoff->delayMilliseconds(...), [1, 2, 3, 4]));
     }
 
-    public function testAHugeAttemptNumberStaysAtTheCap(): void
+    #[Test]
+    public function aHugeAttemptNumberStaysAtTheCap(): void
     {
         self::assertSame(5_000, new Backoff(baseDelayMs: 100, maxDelayMs: 5_000, jitter: 0.0)->delayMilliseconds(10_000));
     }
 
-    public function testJitterSubtractsUpToItsShareAndNeverExceedsTheCap(): void
+    #[Test]
+    public function jitterSubtractsUpToItsShareAndNeverExceedsTheCap(): void
     {
         $half = new Backoff(baseDelayMs: 1_000, multiplier: 1.0, maxDelayMs: 1_000, jitter: 0.5);
         $full = new Backoff(baseDelayMs: 1_000, multiplier: 1.0, maxDelayMs: 1_000, jitter: 1.0);
@@ -52,12 +57,14 @@ final class BackoffTest extends TestCase
         self::assertLessThan(500, min($fullDelays), 'full jitter reaches the lower half');
     }
 
-    public function testAZeroDelayStaysZero(): void
+    #[Test]
+    public function aZeroDelayStaysZero(): void
     {
         self::assertSame(0, new Backoff(baseDelayMs: 0, jitter: 1.0)->delayMilliseconds(3));
     }
 
-    public function testDefaults(): void
+    #[Test]
+    public function defaults(): void
     {
         $backoff = new Backoff();
 
@@ -78,7 +85,8 @@ final class BackoffTest extends TestCase
     }
 
     #[DataProvider('invalidSettings')]
-    public function testRejectsSettingsOutOfRange(int $base, float $multiplier, int $max, float $jitter, string $reason): void
+    #[Test]
+    public function rejectsSettingsOutOfRange(int $base, float $multiplier, int $max, float $jitter, string $reason): void
     {
         try {
             new Backoff(baseDelayMs: $base, multiplier: $multiplier, maxDelayMs: $max, jitter: $jitter);
@@ -89,7 +97,8 @@ final class BackoffTest extends TestCase
         }
     }
 
-    public function testTheBoundariesAreAccepted(): void
+    #[Test]
+    public function theBoundariesAreAccepted(): void
     {
         $backoff = new Backoff(baseDelayMs: 0, multiplier: 1.0, maxDelayMs: 0, jitter: 1.0);
 

@@ -65,7 +65,7 @@ final readonly class TracingInterceptor implements Interceptor
 
     private function traceId(): string
     {
-        /** @var mixed $provided checked below */
+        /** @var mixed $provided Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         $provided = $this->traceIdProvider === null ? null : ($this->traceIdProvider)();
 
         return is_string($provided) && preg_match(self::TRACE_ID, $provided) === 1 ? $provided : bin2hex(random_bytes(16));

@@ -41,7 +41,7 @@ final readonly class TimeoutInterceptor implements Interceptor
     public function __construct(private float $defaultTimeoutSeconds = 30.0)
     {
         if ($defaultTimeoutSeconds <= 0.0) {
-            throw ConfigurationException::invalidConfiguration('TimeoutInterceptor', 'the default timeout must be greater than zero');
+            throw ConfigurationException::defaultTimeoutNotPositive('TimeoutInterceptor');
         }
     }
 
