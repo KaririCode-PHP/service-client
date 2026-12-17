@@ -31,8 +31,7 @@ PHPStan and Psalm run without a baseline, and the `perf:audit` baseline is empty
 
 The warning of `kcode spec:check` says that kcode 1.9.0 checks against the
 4.8.0 manifest it bundles while the component declares 4.8.1, a patch that
-changes no rule (E-093). The PER-CS rule set takes its canonical name,
-`@PER-CS3x0`, which clears the second warning of the run.
+changes no rule (E-093).
 
 ## Reproduction
 
