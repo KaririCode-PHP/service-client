@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\ServiceClient\Tests\Unit\Interceptor;
+namespace KaririCode\ServiceClient\Tests\Unit\Core\Interceptor;
 
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\CircuitOpenException;
@@ -10,7 +10,7 @@ use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\Exception\RequestException;
 use KaririCode\ServiceClient\Exception\ResponseException;
 use KaririCode\ServiceClient\Exception\TransportException;
-use KaririCode\ServiceClient\Interceptor\CircuitBreakerInterceptor;
+use KaririCode\ServiceClient\Core\Interceptor\CircuitBreakerInterceptor;
 use KaririCode\ServiceClient\Tests\Unit\Double\FakeClock;
 use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;

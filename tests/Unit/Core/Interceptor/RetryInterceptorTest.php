@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\ServiceClient\Tests\Unit\Interceptor;
+namespace KaririCode\ServiceClient\Tests\Unit\Core\Interceptor;
 
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\Exception\RequestException;
 use KaririCode\ServiceClient\Exception\TransportException;
-use KaririCode\ServiceClient\Interceptor\RetryInterceptor;
+use KaririCode\ServiceClient\Core\Interceptor\RetryInterceptor;
 use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
 use KaririCode\ServiceClient\ValueObject\Backoff;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;

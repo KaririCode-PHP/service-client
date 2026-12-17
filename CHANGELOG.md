@@ -6,6 +6,34 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [5.0.0] — 2026-12-16
+
+The folders of `src/` follow the project structure of the KaririCode
+Specification (§31). No behaviour changes: the moved classes keep their
+names and their code, and only their namespaces change.
+
+### Changed
+
+- **Breaking:** only the roles of §31 stay at the top of `src/`
+  (`Contract`, `ValueObject`, `Core`, `Configuration`, `Exception`,
+  `Event`, `Integration`, `Provider`, plus `Enum` and `Attribute`); the
+  folders of the domain move under `Core/`. Update the imports:
+
+  | 4.x | 5.0 |
+  |---|---|
+  | `KaririCode\ServiceClient\Interceptor\` | `KaririCode\ServiceClient\Core\Interceptor\` |
+  | `KaririCode\ServiceClient\Transport\` | `KaririCode\ServiceClient\Core\Transport\` |
+
+- The tests mirror the new folders.
+- The lock moves to kariricode/contract 2.16.0 and kariricode/exception
+  2.1.10.
+
+### Added
+
+- `tests/Conformance/ProjectStructureTest.php` keeps the folders of
+  `src/` and `tests/` to §31, and `NamedArgumentsTest.php` keeps the calls
+  to §30, on every run.
+
 ## [4.2.0] — 2026-12-12
 
 ### Fixed

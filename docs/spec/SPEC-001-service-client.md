@@ -18,12 +18,12 @@ protocol.
 src/
 ├── Contract/      9 interfaces (transports, channel, interceptors, resolver, credentials, token source)
 ├── Core/          ServiceClient, ServiceClientFactory, InterceptorPipeline, TransportRegistry,
-│                  MapServiceResolver, ServiceConfiguration
+│   │              MapServiceResolver, ServiceConfiguration
+│   ├── Interceptor/ Retry, CircuitBreaker, Auth, Tracing, RateLimit, Timeout, Logging
+│   └── Transport/ Http, Graphql, Grpc, Sse, WebSocket; HttpStream and SseParser (internal)
 ├── Enum/          Protocol (pure)
 ├── Exception/     ScCode, the marker ServiceClientException and six final exceptions
 ├── Integration/   CircuitBreakerBridge, RateLimiterBridge, ObservabilityBridge
-├── Interceptor/   Retry, CircuitBreaker, Auth, Tracing, RateLimit, Timeout, Logging
-├── Transport/     Http, Graphql, Grpc, Sse, WebSocket; HttpStream and SseParser (internal)
 └── ValueObject/   ServiceRequest, ServiceResponse, ServiceEndpoint, CallResult, Backoff
 ```
 
@@ -31,11 +31,11 @@ src/
 
 | Contract | Pattern | Implementations |
 |---|---|---|
-| Transport | one request, one response | HttpTransport, GraphqlTransport, GrpcTransport |
+| Core\Transport | one request, one response | HttpTransport, GraphqlTransport, GrpcTransport |
 | StreamingTransport | one request, N responses | SseTransport |
 | BidirectionalTransport | a channel | WebSocketTransport |
 | Channel | send, receive, listen, close | the application's (from the channel factory) |
-| Interceptor | wraps a unary call | the seven interceptors, three bridges |
+| Core\Interceptor | wraps a unary call | the seven interceptors, three bridges |
 | StreamInterceptor | wraps a streaming call | the application's |
 | ServiceResolver | name → endpoint | MapServiceResolver |
 | CredentialProvider | endpoint → headers | the application's |
@@ -149,8 +149,8 @@ body or URL.
 | src/Enum | 1 |
 | src/Exception | 8 |
 | src/Integration | 3 |
-| src/Interceptor | 7 |
-| src/Transport | 7 |
+| src/Core/Interceptor | 7 |
+| src/Core/Transport | 7 |
 | src/ValueObject | 5 |
 | tests/Unit | 23, of which 7 are doubles |
 | tests/Integration | 4, with the server router in tests/Fixture |

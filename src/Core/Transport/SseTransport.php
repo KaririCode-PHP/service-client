@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\ServiceClient\Transport;
+namespace KaririCode\ServiceClient\Core\Transport;
 
 use KaririCode\ServiceClient\Contract\StreamingTransport;
 use KaririCode\ServiceClient\Enum\Protocol;

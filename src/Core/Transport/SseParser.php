@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\ServiceClient\Transport;
+namespace KaririCode\ServiceClient\Core\Transport;
 
 // ── Transport: SseParser ─────────────────────────────────────────────
 // Turns lines of an event stream into events (WHATWG).

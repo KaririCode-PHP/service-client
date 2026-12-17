@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\ServiceClient\Interceptor;
+namespace KaririCode\ServiceClient\Core\Interceptor;
 
 use KaririCode\Exception\Category;
 use KaririCode\ServiceClient\Contract\Interceptor;

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\ServiceClient\Tests\Unit\Transport;
+namespace KaririCode\ServiceClient\Tests\Unit\Core\Transport;
 
-use KaririCode\ServiceClient\Transport\SseParser;
+use KaririCode\ServiceClient\Core\Transport\SseParser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
