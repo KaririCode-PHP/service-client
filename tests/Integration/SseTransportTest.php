@@ -9,6 +9,7 @@ use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\Core\Transport\SseTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /** SseTransport against PHP's built-in web server. */
@@ -28,7 +29,8 @@ final class SseTransportTest extends TestCase
         self::$server->stop();
     }
 
-    public function testStreamsTheEventsOfTheResponse(): void
+    #[Test]
+    public function streamsTheEventsOfTheResponse(): void
     {
         $events = iterator_to_array(new SseTransport()->stream($this->request('/sse')), false);
 
@@ -39,7 +41,8 @@ final class SseTransportTest extends TestCase
         self::assertSame([200, 200, 200], array_map(static fn(ServiceResponse $event): int => $event->statusCode, $events));
     }
 
-    public function testAStatusOutside2xxFailsTheStream(): void
+    #[Test]
+    public function aStatusOutside2xxFailsTheStream(): void
     {
         try {
             iterator_to_array(new SseTransport()->stream($this->request('/status/404')));
@@ -50,7 +53,8 @@ final class SseTransportTest extends TestCase
         }
     }
 
-    public function testAResponseThatIsNotAnEventStreamFails(): void
+    #[Test]
+    public function aResponseThatIsNotAnEventStreamFails(): void
     {
         $this->expectException(TransportException::class);
         $this->expectExceptionCode(6420);
@@ -59,7 +63,8 @@ final class SseTransportTest extends TestCase
         iterator_to_array(new SseTransport()->stream($this->request('/sse-html')));
     }
 
-    public function testAResponseWithoutAContentTypeFails(): void
+    #[Test]
+    public function aResponseWithoutAContentTypeFails(): void
     {
         $this->expectException(TransportException::class);
         $this->expectExceptionMessage('the response is not a text/event-stream');
@@ -67,7 +72,8 @@ final class SseTransportTest extends TestCase
         iterator_to_array(new SseTransport()->stream($this->request('/sse-untyped')));
     }
 
-    public function testSilenceLongerThanTheTimeoutFails(): void
+    #[Test]
+    public function silenceLongerThanTheTimeoutFails(): void
     {
         $received = [];
 

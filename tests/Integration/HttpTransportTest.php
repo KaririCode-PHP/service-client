@@ -10,6 +10,7 @@ use KaririCode\ServiceClient\Core\Transport\GraphqlTransport;
 use KaririCode\ServiceClient\Core\Transport\HttpTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /** HttpTransport against PHP's built-in web server. */
@@ -29,7 +30,8 @@ final class HttpTransportTest extends TestCase
         self::$server->stop();
     }
 
-    public function testAGetReachesTheServerWithItsPathQueryAndHeaders(): void
+    #[Test]
+    public function aGetReachesTheServerWithItsPathQueryAndHeaders(): void
     {
         $response = $this->send($this->request(method: 'get', path: '/echo?page=2&q=a%20b')->withHeaders(['X-Tenant' => 'acme', 'Accept' => 'application/json']));
 
@@ -45,7 +47,8 @@ final class HttpTransportTest extends TestCase
         self::assertGreaterThan(0.0, $response->durationMs);
     }
 
-    public function testAnArrayPayloadIsSentAsJson(): void
+    #[Test]
+    public function anArrayPayloadIsSentAsJson(): void
     {
         $echo = $this->send($this->request(method: 'POST', path: '/echo', payload: ['amount' => 1999, 'currency' => 'BRL']))->json();
 
@@ -56,7 +59,8 @@ final class HttpTransportTest extends TestCase
         self::assertSame('32', $echo['headers']['content-length']);
     }
 
-    public function testAStringPayloadIsSentAsItIs(): void
+    #[Test]
+    public function aStringPayloadIsSentAsItIs(): void
     {
         $echo = $this->send($this->request(method: 'PUT', path: '/echo', payload: '<note>raw</note>'))->json();
 
@@ -65,7 +69,8 @@ final class HttpTransportTest extends TestCase
         self::assertSame('application/octet-stream', $echo['headers']['content-type']);
     }
 
-    public function testTheRequestsContentTypeWins(): void
+    #[Test]
+    public function theRequestsContentTypeWins(): void
     {
         $echo = $this->send($this->request(method: 'POST', path: '/echo', payload: '<note/>')->withHeaders(['content-type' => 'application/xml']))->json();
 
@@ -73,7 +78,8 @@ final class HttpTransportTest extends TestCase
         self::assertSame('application/xml', $echo['headers']['content-type']);
     }
 
-    public function testErrorStatusesAreResponses(): void
+    #[Test]
+    public function errorStatusesAreResponses(): void
     {
         foreach ([404, 500, 503] as $status) {
             $response = $this->send($this->request(path: "/status/{$status}"));
@@ -83,7 +89,8 @@ final class HttpTransportTest extends TestCase
         }
     }
 
-    public function testARedirectIsReturnedNotFollowed(): void
+    #[Test]
+    public function aRedirectIsReturnedNotFollowed(): void
     {
         $response = $this->send($this->request(path: '/redirect')->withHeaders(['Authorization' => 'Bearer secret']));
 
@@ -91,19 +98,22 @@ final class HttpTransportTest extends TestCase
         self::assertSame('/echo', $response->header('Location'));
     }
 
-    public function testRepeatedHeadersAreJoined(): void
+    #[Test]
+    public function repeatedHeadersAreJoined(): void
     {
         self::assertSame('a, b', $this->send($this->request(path: '/headers'))->header('X-Multi'));
     }
 
-    public function testABodyUpToTheLimitIsRead(): void
+    #[Test]
+    public function aBodyUpToTheLimitIsRead(): void
     {
         $response = new HttpTransport(maxResponseBytes: 1024)->send($this->request(path: '/large/1024'));
 
         self::assertSame(str_repeat('x', 1024), $response->body);
     }
 
-    public function testABodyOverTheLimitIsRefused(): void
+    #[Test]
+    public function aBodyOverTheLimitIsRefused(): void
     {
         $this->expectException(TransportException::class);
         $this->expectExceptionCode(6422);
@@ -112,7 +122,8 @@ final class HttpTransportTest extends TestCase
         new HttpTransport(maxResponseBytes: 1024)->send($this->request(path: '/large/1025'));
     }
 
-    public function testASlowAnswerTimesOut(): void
+    #[Test]
+    public function aSlowAnswerTimesOut(): void
     {
         $start = hrtime(true);
 
@@ -127,7 +138,8 @@ final class HttpTransportTest extends TestCase
         self::assertLessThan(2_500.0, (hrtime(true) - $start) / 1_000_000);
     }
 
-    public function testABodyThatStallsTimesOut(): void
+    #[Test]
+    public function aBodyThatStallsTimesOut(): void
     {
         $this->expectException(TransportException::class);
         $this->expectExceptionCode(6411);
@@ -135,7 +147,8 @@ final class HttpTransportTest extends TestCase
         $this->send($this->request(path: '/stall')->withTimeout(0.5));
     }
 
-    public function testTheDefaultTimeoutAppliesToARequestWithoutOne(): void
+    #[Test]
+    public function theDefaultTimeoutAppliesToARequestWithoutOne(): void
     {
         $this->expectException(TransportException::class);
         $this->expectExceptionCode(6411);
@@ -143,7 +156,8 @@ final class HttpTransportTest extends TestCase
         new HttpTransport(defaultTimeoutSeconds: 0.5)->send($this->request(path: '/slow/3000'));
     }
 
-    public function testGraphqlOverRealHttp(): void
+    #[Test]
+    public function graphqlOverRealHttp(): void
     {
         $response = new GraphqlTransport(new HttpTransport())->send(
             ServiceRequest::graphql('catalog', '{ ping }')->withMetadata(['_endpoint' => $this->base(), 'path' => '/echo']),

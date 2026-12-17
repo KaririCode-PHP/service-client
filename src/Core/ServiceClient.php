@@ -67,9 +67,9 @@ final readonly class ServiceClient
         [$enriched, $pipeline, $protocol] = $this->prepare($request);
         $transport = $this->transports->transport($protocol);
         $response = $pipeline->execute($enriched, $transport->send(...));
-        /** @var mixed $attempts set by RetryInterceptor */
+        /** @var mixed $attempts set by RetryInterceptor; Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         $attempts = $response->metadata['attempts'] ?? 1;
-        /** @var mixed $traceId set by TracingInterceptor */
+        /** @var mixed $traceId set by TracingInterceptor; Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         $traceId = $response->metadata['trace_id'] ?? null;
 
         return new CallResult(
@@ -107,7 +107,7 @@ final readonly class ServiceClient
             return new ServiceResponse(statusCode: 101, body: null, metadata: ['channel_open' => true]);
         });
 
-        return $channel ?? throw TransportException::connectionFailed($request->service, 'an interceptor answered without opening the channel');
+        return $channel ?? throw TransportException::channelNotOpened($request->service);
     }
 
     /**

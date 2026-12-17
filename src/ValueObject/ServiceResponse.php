@@ -96,10 +96,10 @@ final readonly class ServiceResponse
         }
 
         try {
-            /** @var mixed $decoded a response body is untyped */
+            /** @var mixed $decoded a response body is untyped; Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
             $decoded = json_decode(json: $this->body, associative: true, depth: 512, flags: JSON_THROW_ON_ERROR);
         } catch (\JsonException $exception) {
-            throw ResponseException::notDecodable($exception->getMessage(), $exception);
+            throw ResponseException::bodyNotJson($exception);
         }
 
         return is_array($decoded) ? $decoded : ['data' => $decoded];

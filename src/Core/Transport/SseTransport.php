@@ -64,7 +64,7 @@ final readonly class SseTransport implements StreamingTransport
             }
 
             if (!str_starts_with($this->contentType($responseHeaders), 'text/event-stream')) {
-                throw TransportException::transportError($request->service, 'the response is not a text/event-stream');
+                throw TransportException::notAnEventStream($request->service);
             }
 
             foreach ($this->parser->events($this->lines($stream, $request)) as [$type, $data, $id]) {

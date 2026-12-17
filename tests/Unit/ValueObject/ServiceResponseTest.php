@@ -7,6 +7,7 @@ namespace KaririCode\ServiceClient\Tests\Unit\ValueObject;
 use KaririCode\ServiceClient\Exception\ResponseException;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ServiceResponseTest extends TestCase
@@ -27,7 +28,8 @@ final class ServiceResponseTest extends TestCase
     }
 
     #[DataProvider('statuses')]
-    public function testClassifiesTheStatus(int $status, bool $success, bool $clientError, bool $serverError): void
+    #[Test]
+    public function classifiesTheStatus(int $status, bool $success, bool $clientError, bool $serverError): void
     {
         $response = new ServiceResponse(statusCode: $status, body: null);
 
@@ -36,7 +38,8 @@ final class ServiceResponseTest extends TestCase
         self::assertSame($serverError, $response->isServerError());
     }
 
-    public function testHeaderIsMatchedWithoutRegardToCase(): void
+    #[Test]
+    public function headerIsMatchedWithoutRegardToCase(): void
     {
         $response = new ServiceResponse(statusCode: 200, body: null, headers: ['Content-Type' => 'application/json']);
 
@@ -44,42 +47,49 @@ final class ServiceResponseTest extends TestCase
         self::assertNull($response->header('Retry-After'));
     }
 
-    public function testJsonDecodesATextBody(): void
+    #[Test]
+    public function jsonDecodesATextBody(): void
     {
         self::assertSame(['id' => 7, 'tags' => ['a']], new ServiceResponse(statusCode: 200, body: '{"id":7,"tags":["a"]}')->json());
     }
 
-    public function testJsonReturnsAnArrayBodyAsItIs(): void
+    #[Test]
+    public function jsonReturnsAnArrayBodyAsItIs(): void
     {
         self::assertSame(['already' => 'decoded'], new ServiceResponse(statusCode: 200, body: ['already' => 'decoded'])->json());
     }
 
-    public function testJsonWrapsADecodedScalar(): void
+    #[Test]
+    public function jsonWrapsADecodedScalar(): void
     {
         self::assertSame(['data' => 42], new ServiceResponse(statusCode: 200, body: '42')->json());
         self::assertSame(['data' => null], new ServiceResponse(statusCode: 200, body: 'null')->json());
     }
 
-    public function testJsonOfAnotherBodyIsEmpty(): void
+    #[Test]
+    public function jsonOfAnotherBodyIsEmpty(): void
     {
         self::assertSame([], new ServiceResponse(statusCode: 204, body: null)->json());
         self::assertSame([], new ServiceResponse(statusCode: 200, body: 3.5)->json());
     }
 
-    public function testJsonRejectsAnInvalidBodyWithoutRepeatingIt(): void
+    #[Test]
+    public function jsonRejectsAnInvalidBodyWithoutRepeatingIt(): void
     {
         try {
             new ServiceResponse(statusCode: 502, body: '<html>secret-token</html>')->json();
             self::fail('the body is not JSON');
         } catch (ResponseException $exception) {
             self::assertSame(6430, $exception->getCode());
-            self::assertStringContainsString('Response body is not valid JSON: Syntax error', $exception->getMessage());
+            self::assertSame('[SC_6430] Response body is not valid JSON (the previous exception says why).', $exception->getMessage());
             self::assertStringNotContainsString('secret-token', $exception->getMessage());
             self::assertInstanceOf(\JsonException::class, $exception->getPrevious());
+            self::assertSame('Syntax error', $exception->getPrevious()->getMessage());
         }
     }
 
-    public function testJsonDecodesUpToTheDepthLimit(): void
+    #[Test]
+    public function jsonDecodesUpToTheDepthLimit(): void
     {
         self::assertSame([[[]]], new ServiceResponse(statusCode: 200, body: '[[[]]]')->json());
 
@@ -88,7 +98,8 @@ final class ServiceResponseTest extends TestCase
         new ServiceResponse(statusCode: 200, body: str_repeat('[', 513) . str_repeat(']', 513))->json();
     }
 
-    public function testWithMetadataMergesAndKeepsTheRest(): void
+    #[Test]
+    public function withMetadataMergesAndKeepsTheRest(): void
     {
         $response = new ServiceResponse(statusCode: 201, body: 'b', headers: ['X-A' => '1'], metadata: ['a' => 1], durationMs: 12.5);
         $tagged = $response->withMetadata(['attempts' => 2, 'a' => 3]);
@@ -101,7 +112,8 @@ final class ServiceResponseTest extends TestCase
         self::assertSame(12.5, $tagged->durationMs);
     }
 
-    public function testDefaults(): void
+    #[Test]
+    public function defaults(): void
     {
         $response = new ServiceResponse(statusCode: 200, body: 'x');
 

@@ -45,17 +45,13 @@ final readonly class Backoff
         public int $maxDelayMs = 10_000,
         public float $jitter = 0.5,
     ) {
-        $problem = match (true) {
-            $baseDelayMs < 0 => 'the base delay must not be negative',
-            $multiplier < 1.0 => 'the multiplier must be at least 1',
-            $maxDelayMs < $baseDelayMs => 'the maximum delay must not be below the base delay',
-            $jitter < 0.0 || $jitter > 1.0 => 'the jitter must be between 0 and 1',
+        match (true) {
+            $baseDelayMs < 0 => throw ConfigurationException::backoffBaseDelayNegative(),
+            $multiplier < 1.0 => throw ConfigurationException::backoffMultiplierBelowOne(),
+            $maxDelayMs < $baseDelayMs => throw ConfigurationException::backoffMaximumBelowBase(),
+            $jitter < 0.0 || $jitter > 1.0 => throw ConfigurationException::backoffJitterOutOfRange(),
             default => null,
         };
-
-        if ($problem !== null) {
-            throw ConfigurationException::invalidConfiguration('Backoff', $problem);
-        }
     }
 
     /** Milliseconds to wait after $failedAttempts failed attempts (1 after the first). */

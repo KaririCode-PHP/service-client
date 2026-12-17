@@ -63,7 +63,7 @@ final readonly class GraphqlTransport implements Transport
         }
 
         $result = $response->json();
-        /** @var mixed $errors a GraphQL result is untyped */
+        /** @var mixed $errors a GraphQL result is untyped; Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         $errors = $result['errors'] ?? null;
         $hasErrors = is_array($errors) && $errors !== [];
 

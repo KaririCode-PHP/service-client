@@ -15,13 +15,15 @@ use KaririCode\ServiceClient\Core\Transport\WebSocketTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class DelegatingTransportsTest extends TestCase
 {
     // ── GraphQL ──────────────────────────────────────────────────────────
 
-    public function testGraphqlPostsTheEnvelopeAndReturnsTheData(): void
+    #[Test]
+    public function graphqlPostsTheEnvelopeAndReturnsTheData(): void
     {
         $http = RecordingTransport::answering(200, '{"data":{"product":{"name":"Rapadura"}}}');
         $request = ServiceRequest::graphql('catalog', 'query($id: ID!) { product(id: $id) { name } }', ['id' => '42'])
@@ -44,7 +46,8 @@ final class DelegatingTransportsTest extends TestCase
         self::assertSame('catalog', $sent->service);
     }
 
-    public function testGraphqlUsesTheRequestPathAndForcesPost(): void
+    #[Test]
+    public function graphqlUsesTheRequestPathAndForcesPost(): void
     {
         $http = RecordingTransport::answering(200, '{"data":{}}');
 
@@ -55,7 +58,8 @@ final class DelegatingTransportsTest extends TestCase
         self::assertSame('https://c', $http->last()->metadata['_endpoint']);
     }
 
-    public function testGraphqlErrorsKeepTheStatusAndTheWholeResult(): void
+    #[Test]
+    public function graphqlErrorsKeepTheStatusAndTheWholeResult(): void
     {
         $body = '{"data":null,"errors":[{"message":"Not authorized"}]}';
         $http = new RecordingTransport(new ServiceResponse(statusCode: 403, body: $body, headers: ['Content-Type' => 'application/graphql-response+json'], metadata: ['attempts' => 1], durationMs: 4.0));
@@ -70,7 +74,8 @@ final class DelegatingTransportsTest extends TestCase
         self::assertSame(4.0, $response->durationMs);
     }
 
-    public function testGraphqlErrorsOfASuccessfulResponse(): void
+    #[Test]
+    public function graphqlErrorsOfASuccessfulResponse(): void
     {
         $http = RecordingTransport::answering(200, '{"data":{"a":1},"errors":[{"message":"partial"}]}');
 
@@ -80,7 +85,8 @@ final class DelegatingTransportsTest extends TestCase
         self::assertSame([['message' => 'partial']], $response->metadata['graphql_errors']);
     }
 
-    public function testAnEmptyErrorListIsNoError(): void
+    #[Test]
+    public function anEmptyErrorListIsNoError(): void
     {
         $response = new GraphqlTransport(RecordingTransport::answering(200, '{"data":{"a":1},"errors":[]}'))->send(ServiceRequest::graphql('catalog', '{ a }'));
 
@@ -88,21 +94,24 @@ final class DelegatingTransportsTest extends TestCase
         self::assertArrayNotHasKey('graphql_errors', $response->metadata);
     }
 
-    public function testAResultWithoutDataIsReturnedWhole(): void
+    #[Test]
+    public function aResultWithoutDataIsReturnedWhole(): void
     {
         $response = new GraphqlTransport(RecordingTransport::answering(200, '{"extensions":{"cost":3}}'))->send(ServiceRequest::graphql('catalog', '{ a }'));
 
         self::assertSame(['extensions' => ['cost' => 3]], $response->body);
     }
 
-    public function testAnHttpErrorWithoutJsonComesBackUnchanged(): void
+    #[Test]
+    public function anHttpErrorWithoutJsonComesBackUnchanged(): void
     {
         $original = new ServiceResponse(statusCode: 502, body: '<html>Bad Gateway</html>', headers: ['Content-Type' => 'text/html']);
 
         self::assertSame($original, new GraphqlTransport(new RecordingTransport($original))->send(ServiceRequest::graphql('catalog', '{ a }')));
     }
 
-    public function testASuccessfulResponseThatIsNotJsonIsAProtocolError(): void
+    #[Test]
+    public function aSuccessfulResponseThatIsNotJsonIsAProtocolError(): void
     {
         $this->expectException(ResponseException::class);
         $this->expectExceptionCode(6430);
@@ -110,7 +119,8 @@ final class DelegatingTransportsTest extends TestCase
         new GraphqlTransport(RecordingTransport::answering(200, 'OK'))->send(ServiceRequest::graphql('catalog', '{ a }'));
     }
 
-    public function testGraphqlSupportsOnlyGraphql(): void
+    #[Test]
+    public function graphqlSupportsOnlyGraphql(): void
     {
         $graphql = new GraphqlTransport(new RecordingTransport());
 
@@ -120,7 +130,8 @@ final class DelegatingTransportsTest extends TestCase
 
     // ── gRPC ─────────────────────────────────────────────────────────────
 
-    public function testGrpcCallsTheInvokerWithTheTargetAndMapsTheStatus(): void
+    #[Test]
+    public function grpcCallsTheInvokerWithTheTargetAndMapsTheStatus(): void
     {
         $calls = [];
         $grpc = new GrpcTransport(static function (string $target, string $method, mixed $message, array $metadata) use (&$calls): array {
@@ -153,7 +164,8 @@ final class DelegatingTransportsTest extends TestCase
     }
 
     #[DataProvider('grpcStatuses')]
-    public function testGrpcStatusesMapToTheirHttpEquivalent(int $code, int $status): void
+    #[Test]
+    public function grpcStatusesMapToTheirHttpEquivalent(int $code, int $status): void
     {
         $grpc = new GrpcTransport(static fn(): array => [null, (object) ['code' => $code, 'details' => 'why']]);
 
@@ -164,7 +176,8 @@ final class DelegatingTransportsTest extends TestCase
         self::assertSame('why', $response->metadata['grpc_details']);
     }
 
-    public function testGrpcMeasuresTheCallInMilliseconds(): void
+    #[Test]
+    public function grpcMeasuresTheCallInMilliseconds(): void
     {
         $response = new GrpcTransport(static function (): array {
             usleep(20_000);
@@ -176,7 +189,8 @@ final class DelegatingTransportsTest extends TestCase
         self::assertLessThan(1_000.0, $response->durationMs);
     }
 
-    public function testGrpcWithoutAnInvokerFails(): void
+    #[Test]
+    public function grpcWithoutAnInvokerFails(): void
     {
         $this->expectException(TransportException::class);
         $this->expectExceptionCode(6420);
@@ -185,7 +199,8 @@ final class DelegatingTransportsTest extends TestCase
         new GrpcTransport()->send($this->rpc());
     }
 
-    public function testAnInvokerFailureIsWrappedWithoutItsMessage(): void
+    #[Test]
+    public function anInvokerFailureIsWrappedWithoutItsMessage(): void
     {
         $cause = new \RuntimeException('dial tcp 10.0.0.9:50051: secret-detail');
 
@@ -199,7 +214,8 @@ final class DelegatingTransportsTest extends TestCase
         }
     }
 
-    public function testAPackageExceptionFromTheInvokerPassesUnchanged(): void
+    #[Test]
+    public function aPackageExceptionFromTheInvokerPassesUnchanged(): void
     {
         $failure = TransportException::timeout('users', 1.0);
 
@@ -211,7 +227,8 @@ final class DelegatingTransportsTest extends TestCase
         }
     }
 
-    public function testAnInvokerMustReturnAStatusCode(): void
+    #[Test]
+    public function anInvokerMustReturnAStatusCode(): void
     {
         foreach ([static fn(): string => 'ok', static fn(): array => [['id' => 1]], static fn(): array => [null, (object) ['details' => 'x']], static fn(): array => [null, (object) ['code' => '0']], static fn(): array => [null, ['code' => 0]]] as $invoker) {
             try {
@@ -223,7 +240,8 @@ final class DelegatingTransportsTest extends TestCase
         }
     }
 
-    public function testDetailsThatAreNotTextAreDropped(): void
+    #[Test]
+    public function detailsThatAreNotTextAreDropped(): void
     {
         $response = new GrpcTransport(static fn(): array => [null, (object) ['code' => 5, 'details' => ['x']]])->send($this->rpc());
 
@@ -231,7 +249,8 @@ final class DelegatingTransportsTest extends TestCase
         self::assertNull($response->body);
     }
 
-    public function testGrpcSupportsOnlyGrpc(): void
+    #[Test]
+    public function grpcSupportsOnlyGrpc(): void
     {
         self::assertTrue(new GrpcTransport()->supports(Protocol::Grpc));
         self::assertFalse(new GrpcTransport()->supports(Protocol::Http));
@@ -239,7 +258,8 @@ final class DelegatingTransportsTest extends TestCase
 
     // ── WebSocket ────────────────────────────────────────────────────────
 
-    public function testWebSocketOpensTheChannelTheFactoryBuilds(): void
+    #[Test]
+    public function webSocketOpensTheChannelTheFactoryBuilds(): void
     {
         $channel = new FakeChannel();
         $seen = null;
@@ -254,7 +274,8 @@ final class DelegatingTransportsTest extends TestCase
         self::assertSame($request, $seen);
     }
 
-    public function testWebSocketWithoutAFactoryFails(): void
+    #[Test]
+    public function webSocketWithoutAFactoryFails(): void
     {
         $this->expectException(TransportException::class);
         $this->expectExceptionMessage('no WebSocket channel factory is configured');
@@ -262,7 +283,8 @@ final class DelegatingTransportsTest extends TestCase
         new WebSocketTransport()->connect(ServiceRequest::websocket('chat', '/ws'));
     }
 
-    public function testTheFactoryMustReturnAChannel(): void
+    #[Test]
+    public function theFactoryMustReturnAChannel(): void
     {
         $this->expectException(TransportException::class);
         $this->expectExceptionMessage('the WebSocket channel factory did not return a Channel');
@@ -270,13 +292,15 @@ final class DelegatingTransportsTest extends TestCase
         new WebSocketTransport(static fn(): \stdClass => new \stdClass())->connect(ServiceRequest::websocket('chat', '/ws'));
     }
 
-    public function testWebSocketSupportsOnlyWebSocket(): void
+    #[Test]
+    public function webSocketSupportsOnlyWebSocket(): void
     {
         self::assertTrue(new WebSocketTransport()->supports(Protocol::WebSocket));
         self::assertFalse(new WebSocketTransport()->supports(Protocol::Sse));
     }
 
-    public function testTheFakeChannelRefusesUseAfterClose(): void
+    #[Test]
+    public function theFakeChannelRefusesUseAfterClose(): void
     {
         $channel = new FakeChannel();
         $channel->send('ping');

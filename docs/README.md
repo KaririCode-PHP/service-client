@@ -39,5 +39,9 @@ ServiceClient ─── ServiceConfiguration or ServiceResolver ─── Servic
 | [ADR-008](adr/ADR-008-http-transport-hardening.md) | HTTP transports that keep requests and secrets where they belong |
 | [ADR-009](adr/ADR-009-retry-only-what-is-safe-to-repeat.md) | Retry only what is safe to repeat |
 | [ADR-010](adr/ADR-010-retry-by-category.md) | Retry by category |
+| [ADR-011](adr/ADR-011-a-malformed-response-is-a-fault-of-the-server.md) | A malformed response is a fault of the server |
+| [ADR-012](adr/ADR-012-specification-4.8.1-failures-and-a-call-lane.md) | Specification 4.8.1: one rule per named constructor, typed failure data, a call lane |
 | [SPEC-001](spec/SPEC-001-service-client.md) | Component specification |
+| [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results of 5.1.0 against Specification 4.8.1 |
+| [QD-V460-COMPLIANCE](quality/QD-V460-COMPLIANCE.md) | Measured gate results of 5.0.0 against Specification 4.6 |
 | [QD-V433-COMPLIANCE](quality/QD-V433-COMPLIANCE.md) | Quality record against Spec V4.3.3 |

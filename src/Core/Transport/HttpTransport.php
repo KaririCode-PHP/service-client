@@ -51,7 +51,7 @@ final readonly class HttpTransport implements Transport
         private HttpStream $http = new HttpStream(),
     ) {
         if ($defaultTimeoutSeconds <= 0.0 || $maxResponseBytes < 1) {
-            throw ConfigurationException::invalidConfiguration('HttpTransport', 'the default timeout and the response size limit must be greater than zero');
+            throw ConfigurationException::httpLimitsNotPositive();
         }
     }
 
@@ -104,7 +104,7 @@ final readonly class HttpTransport implements Transport
         try {
             return [json_encode(value: $request->payload, flags: JSON_THROW_ON_ERROR), 'application/json'];
         } catch (\JsonException $exception) {
-            throw RequestException::payloadNotEncodable($exception->getMessage(), $exception);
+            throw RequestException::payloadNotJson($exception);
         }
     }
 
@@ -122,7 +122,7 @@ final readonly class HttpTransport implements Transport
         }
 
         if ($content === false) {
-            throw TransportException::transportError($request->service, 'the response body could not be read');
+            throw TransportException::bodyNotRead($request->service);
         }
 
         if (strlen($content) > $this->maxResponseBytes) {

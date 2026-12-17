@@ -68,13 +68,17 @@ final readonly class ServiceRequest
         public ?float $timeoutSeconds = null,
     ) {
         foreach ($headers as $name => $value) {
-            if (preg_match(self::HEADER_NAME, strval($name)) !== 1 || preg_match(self::HEADER_VALUE, $value) !== 1) {
-                throw RequestException::invalidHeader(strval($name));
+            if (preg_match(self::HEADER_NAME, strval($name)) !== 1) {
+                throw RequestException::headerNameNotAToken();
+            }
+
+            if (preg_match(self::HEADER_VALUE, $value) !== 1) {
+                throw RequestException::headerValueHasControlCharacters(strval($name));
             }
         }
 
         if ($timeoutSeconds !== null && $timeoutSeconds <= 0.0) {
-            throw ConfigurationException::invalidConfiguration('ServiceRequest', 'the timeout must be greater than zero');
+            throw ConfigurationException::requestTimeoutNotPositive();
         }
     }
 

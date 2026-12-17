@@ -57,15 +57,15 @@ final readonly class ServiceEndpoint
         public array $metadata = [],
     ) {
         if (filter_var($host, FILTER_VALIDATE_IP) === false && filter_var(value: $host, filter: FILTER_VALIDATE_DOMAIN, options: FILTER_FLAG_HOSTNAME) === false) {
-            throw ConfigurationException::invalidEndpoint('the host is not a host name or an IP address');
+            throw ConfigurationException::endpointHostInvalid();
         }
 
         if ($port < 1 || $port > 65535) {
-            throw ConfigurationException::invalidEndpoint("the port {$port} is outside 1-65535");
+            throw ConfigurationException::endpointPortOutOfRange();
         }
 
         if (preg_match(self::BASE_PATH, $basePath) !== 1) {
-            throw ConfigurationException::invalidEndpoint('the base path must start with "/" and hold no query, fragment, space or control character');
+            throw ConfigurationException::endpointBasePathInvalid();
         }
     }
 

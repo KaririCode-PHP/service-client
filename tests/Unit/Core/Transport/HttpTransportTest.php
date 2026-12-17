@@ -11,6 +11,7 @@ use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\Core\Transport\HttpTransport;
 use KaririCode\ServiceClient\Core\Transport\SseTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -20,7 +21,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class HttpTransportTest extends TestCase
 {
-    public function testAMethodThatIsNotATokenIsRejectedBeforeConnecting(): void
+    #[Test]
+    public function aMethodThatIsNotATokenIsRejectedBeforeConnecting(): void
     {
         try {
             new HttpTransport()->send($this->request(method: "GET / HTTP/1.1\r\nHost: evil"));
@@ -31,7 +33,8 @@ final class HttpTransportTest extends TestCase
         }
     }
 
-    public function testAPathWithControlCharactersOrSpacesIsRejected(): void
+    #[Test]
+    public function aPathWithControlCharactersOrSpacesIsRejected(): void
     {
         foreach (["/a\r\nX-Admin: 1", '/a b', "/a\0", 42] as $path) {
             try {
@@ -44,7 +47,8 @@ final class HttpTransportTest extends TestCase
         }
     }
 
-    public function testARequestWithoutAnEndpointMustGoThroughTheClient(): void
+    #[Test]
+    public function aRequestWithoutAnEndpointMustGoThroughTheClient(): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionMessage('the request has no endpoint; send it through ServiceClient');
@@ -52,7 +56,8 @@ final class HttpTransportTest extends TestCase
         new HttpTransport()->send(ServiceRequest::http('svc', 'GET', '/'));
     }
 
-    public function testAPayloadJsonCannotEncodeIsRejected(): void
+    #[Test]
+    public function aPayloadJsonCannotEncodeIsRejected(): void
     {
         foreach ([['amount' => INF], ['name' => "\xB1\x31"]] as $payload) {
             try {
@@ -65,20 +70,25 @@ final class HttpTransportTest extends TestCase
         }
     }
 
-    public function testARefusedConnectionNamesTheCauseButNotTheUrl(): void
+    #[Test]
+    public function aRefusedConnectionChainsTheCauseButNotTheUrl(): void
     {
         try {
             new HttpTransport(defaultTimeoutSeconds: 2.0)->send($this->request(path: '/charges?token=s3cr3t'));
             self::fail('nothing listens on port 1');
         } catch (TransportException $exception) {
             self::assertSame(6410, $exception->getCode());
-            self::assertStringStartsWith('[SC_6410] Connection to service "svc" failed: ', $exception->getMessage());
-            self::assertStringNotContainsString('s3cr3t', $exception->getMessage());
-            self::assertStringNotContainsString('127.0.0.1:1', $exception->getMessage());
+            self::assertSame('[SC_6410] Connection to service "svc" failed (the previous exception says why).', $exception->getMessage());
+            self::assertNotSame('', (string) $exception->getPrevious()?->getMessage());
+            foreach ([$exception->getMessage(), (string) $exception->getPrevious()?->getMessage()] as $text) {
+                self::assertStringNotContainsString('s3cr3t', $text);
+                self::assertStringNotContainsString('127.0.0.1:1', $text);
+            }
         }
     }
 
-    public function testTheSseTransportConnectsWhenIteratedAndReportsARefusalAlike(): void
+    #[Test]
+    public function theSseTransportConnectsWhenIteratedAndReportsARefusalAlike(): void
     {
         $stream = new SseTransport()->stream($this->request(path: '/stream'));
 
@@ -88,7 +98,8 @@ final class HttpTransportTest extends TestCase
         $stream->current();
     }
 
-    public function testTheSettingsMustBePositive(): void
+    #[Test]
+    public function theSettingsMustBePositive(): void
     {
         foreach ([[0.0, 1], [1.0, 0]] as [$timeout, $limit]) {
             try {
@@ -100,7 +111,8 @@ final class HttpTransportTest extends TestCase
         }
     }
 
-    public function testEachTransportSupportsItsProtocol(): void
+    #[Test]
+    public function eachTransportSupportsItsProtocol(): void
     {
         self::assertTrue(new HttpTransport()->supports(Protocol::Http));
         self::assertFalse(new HttpTransport()->supports(Protocol::GraphQL));

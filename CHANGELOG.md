@@ -6,6 +6,57 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [5.1.0] — 2026-12-17
+
+Conformance with KaririCode Specification 4.8.1 (ADR-012). Nothing a 5.0
+caller uses is removed; codes stay, and no message repeats a rejected value
+or a message of PHP.
+
+### Added
+
+- One named constructor per rule (§8.4, E-073): seventeen on
+  `ConfigurationException` (`retryAttemptsBelowOne()`,
+  `endpointPortOutOfRange()`, `backoffJitterOutOfRange()`…), nine on
+  `TransportException` (`channelNotOpened()`, `streamNotOpened()`,
+  `grpcInvokerFailed()`…), four on `RequestException`
+  (`headerNameNotAToken()`, `headerValueHasControlCharacters()`,
+  `methodNotAToken()`, `payloadNotJson()`) and `ResponseException::bodyNotJson()`.
+- Typed failure data, `public private(set)`: `$service`, `$protocol`,
+  `$pattern`, `$component`, `$header`, `$seconds`, `$status`, `$limit`.
+- Instruction lane `service-client-call`, with OPcache and with JIT, its
+  baseline in `tools/quality/devkit-instructions.json` and `composer
+  perf-cachegrind` (§13.4); 5.1.0 counts within 0.02% of 5.0.0 on it.
+- `ExceptionShapeTest` and `TestNamesTest` in the conformance suite; the
+  exception test checks each rule's code, message and data.
+
+### Changed
+
+- No message repeats the rejected port, a header name that is not a token
+  or a method that is not one. The reasons of `json_encode()`,
+  `json_decode()` and PHP's stream wrapper move to the previous exception
+  (E-047). Messages are not part of the compatibility promise (§32.3).
+- `ServiceRequest` checks a header's name and value apart, so each fails
+  with its own rule.
+- Eleven inline overrides name the analyser limitation beside them; three
+  that changed nothing go (E-077).
+- The 201 tests with a `test` prefix take the name of the behaviour they
+  check, and two test helpers become private (§19.8, E-091).
+- CI runs KaririCode Devkit 1.9.0 from its release PHAR, checked by
+  SHA-256; `composer.json` declares Specification 4.8.1.
+
+### Deprecated
+
+- `ConfigurationException::invalidConfiguration()` and `invalidEndpoint()`,
+  `TransportException::connectionFailed()` and `transportError()`,
+  `RequestException::payloadNotEncodable()` and
+  `ResponseException::notDecodable()`, which take a text, and
+  `RequestException::invalidHeader()` and `invalidMethod()`, which repeat a
+  rejected name: use the named constructor of the rule. All go in 6.0.0.
+- The public constructors of `ConfigurationException`, `RequestException`,
+  `ResponseException` and `TransportException`, inherited from their
+  `kariricode/exception` base: each class now declares it with
+  `@deprecated 5.1.0 Private in 6.0.0`.
+
 ## [5.0.0] — 2026-12-16
 
 The folders of `src/` follow the project structure of the KaririCode

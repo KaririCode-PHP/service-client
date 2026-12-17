@@ -1,0 +1,14 @@
+{
+    "schema_version": "1.0",
+    "php_version": "8.4.28",
+    "lanes": {
+        "service-client-call/jit": {
+            "instructions": 76737441,
+            "ratio": null
+        },
+        "service-client-call/opcache": {
+            "instructions": 90922756,
+            "ratio": null
+        }
+    }
+}

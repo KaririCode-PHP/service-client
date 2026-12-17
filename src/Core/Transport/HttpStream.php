@@ -64,7 +64,7 @@ final readonly class HttpStream
     public function open(ServiceRequest $request, string $method, ?string $body, ?float $timeout): array
     {
         if (preg_match(self::METHOD, $method) !== 1) {
-            throw RequestException::invalidMethod($method);
+            throw RequestException::methodNotAToken();
         }
 
         $stream = $this->connect(url: $this->url($request), request: $request, context: $this->context(method: $method, headers: $request->headers, body: $body, timeout: $timeout), timeout: $timeout);
@@ -80,7 +80,7 @@ final readonly class HttpStream
         $path = $request->metadata['path'] ?? '';
 
         if (!is_string($base)) {
-            throw ConfigurationException::invalidConfiguration('ServiceRequest', 'the request has no endpoint; send it through ServiceClient');
+            throw ConfigurationException::requestWithoutEndpoint();
         }
 
         if (!is_string($path) || preg_match(self::PATH, $path) !== 1) {
@@ -157,7 +157,7 @@ final readonly class HttpStream
         // that took the whole timeout is one.
         throw $timeout !== null && ($elapsed >= 0.95 * $timeout || stripos($reason, 'timed out') !== false)
             ? TransportException::timeout($request->service, $timeout)
-            : TransportException::connectionFailed($request->service, $reason);
+            : TransportException::streamNotOpened(service: $request->service, previous: new \ErrorException($reason));
     }
 
     /**
@@ -169,11 +169,10 @@ final readonly class HttpStream
      */
     private function headerLines($stream): array
     {
-        /** @var mixed $raw the http wrapper stores the header lines here */
+        /** @var mixed $raw the http wrapper stores the header lines here; Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         $raw = stream_get_meta_data($stream)['wrapper_data'] ?? [];
         $lines = [];
 
-        /** @var mixed $line checked below */
         foreach (is_array($raw) ? $raw : [] as $line) {
             if (!is_string($line)) {
                 continue;

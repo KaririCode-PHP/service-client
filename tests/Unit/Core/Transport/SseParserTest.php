@@ -6,6 +6,7 @@ namespace KaririCode\ServiceClient\Tests\Unit\Core\Transport;
 
 use KaririCode\ServiceClient\Core\Transport\SseParser;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class SseParserTest extends TestCase
@@ -41,12 +42,14 @@ final class SseParserTest extends TestCase
      * @param list<array{string, string, string|null}> $expected
      */
     #[DataProvider('streams')]
-    public function testInterpretsTheStreamAsTheStandardDoes(array $lines, array $expected): void
+    #[Test]
+    public function interpretsTheStreamAsTheStandardDoes(array $lines, array $expected): void
     {
         self::assertSame($expected, iterator_to_array(new SseParser()->events($lines), false));
     }
 
-    public function testReadsLinesLazily(): void
+    #[Test]
+    public function readsLinesLazily(): void
     {
         /** @var \ArrayObject<int, string> $read */
         $read = new \ArrayObject();

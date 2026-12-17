@@ -53,7 +53,7 @@ final readonly class ServiceConfiguration
         public ?float $defaultTimeoutSeconds = null,
     ) {
         if ($defaultTimeoutSeconds !== null && $defaultTimeoutSeconds <= 0.0) {
-            throw ConfigurationException::invalidConfiguration('ServiceConfiguration', 'the default timeout must be greater than zero');
+            throw ConfigurationException::defaultTimeoutNotPositive('ServiceConfiguration');
         }
     }
 }
