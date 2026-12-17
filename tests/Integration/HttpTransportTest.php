@@ -6,8 +6,8 @@ namespace KaririCode\ServiceClient\Tests\Integration;
 
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\TransportException;
-use KaririCode\ServiceClient\Transport\GraphqlTransport;
-use KaririCode\ServiceClient\Transport\HttpTransport;
+use KaririCode\ServiceClient\Core\Transport\GraphqlTransport;
+use KaririCode\ServiceClient\Core\Transport\HttpTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 use PHPUnit\Framework\TestCase;

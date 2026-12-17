@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\ServiceClient\Tests\Unit\Transport;
+namespace KaririCode\ServiceClient\Tests\Unit\Core\Transport;
 
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\Exception\RequestException;
 use KaririCode\ServiceClient\Exception\TransportException;
-use KaririCode\ServiceClient\Transport\HttpTransport;
-use KaririCode\ServiceClient\Transport\SseTransport;
+use KaririCode\ServiceClient\Core\Transport\HttpTransport;
+use KaririCode\ServiceClient\Core\Transport\SseTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use PHPUnit\Framework\TestCase;
 

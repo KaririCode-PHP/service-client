@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\ServiceClient\Tests\Unit\Interceptor;
+namespace KaririCode\ServiceClient\Tests\Unit\Core\Interceptor;
 
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\Exception\TransportException;
-use KaririCode\ServiceClient\Interceptor\LoggingInterceptor;
-use KaririCode\ServiceClient\Interceptor\RateLimitInterceptor;
-use KaririCode\ServiceClient\Interceptor\TimeoutInterceptor;
-use KaririCode\ServiceClient\Interceptor\TracingInterceptor;
+use KaririCode\ServiceClient\Core\Interceptor\LoggingInterceptor;
+use KaririCode\ServiceClient\Core\Interceptor\RateLimitInterceptor;
+use KaririCode\ServiceClient\Core\Interceptor\TimeoutInterceptor;
+use KaririCode\ServiceClient\Core\Interceptor\TracingInterceptor;
 use KaririCode\ServiceClient\Tests\Unit\Double\FakeClock;
 use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;

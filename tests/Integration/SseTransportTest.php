@@ -6,7 +6,7 @@ namespace KaririCode\ServiceClient\Tests\Integration;
 
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\TransportException;
-use KaririCode\ServiceClient\Transport\SseTransport;
+use KaririCode\ServiceClient\Core\Transport\SseTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 use PHPUnit\Framework\TestCase;

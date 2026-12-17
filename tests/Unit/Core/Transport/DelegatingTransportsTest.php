@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\ServiceClient\Tests\Unit\Transport;
+namespace KaririCode\ServiceClient\Tests\Unit\Core\Transport;
 
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ResponseException;
 use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\Tests\Unit\Double\FakeChannel;
 use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
-use KaririCode\ServiceClient\Transport\GraphqlTransport;
-use KaririCode\ServiceClient\Transport\GrpcTransport;
-use KaririCode\ServiceClient\Transport\WebSocketTransport;
+use KaririCode\ServiceClient\Core\Transport\GraphqlTransport;
+use KaririCode\ServiceClient\Core\Transport\GrpcTransport;
+use KaririCode\ServiceClient\Core\Transport\WebSocketTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 use PHPUnit\Framework\Attributes\DataProvider;

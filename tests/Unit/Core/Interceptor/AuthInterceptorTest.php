@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\ServiceClient\Tests\Unit\Interceptor;
+namespace KaririCode\ServiceClient\Tests\Unit\Core\Interceptor;
 
 use KaririCode\ServiceClient\Contract\CredentialProvider;
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\Exception\RequestException;
-use KaririCode\ServiceClient\Interceptor\AuthInterceptor;
+use KaririCode\ServiceClient\Core\Interceptor\AuthInterceptor;
 use KaririCode\ServiceClient\Tests\Unit\Double\FakeTokenSource;
 use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
