@@ -472,6 +472,43 @@ final class ArfaConformanceTest extends TestCase
         self::assertGreaterThan(0, $actions);
     }
 
+    #[Test]
+    public function devKitBootstrapDeclaresPinnedProvenanceControls(): void
+    {
+        $workflow = self::document('.github/workflows/ci.yml');
+        self::assertMatchesRegularExpression('/^  KCODE_VERSION: [0-9]+\.[0-9]+\.[0-9]+$/m', $workflow);
+        self::assertMatchesRegularExpression('/^  GH_CLI_VERSION: [0-9]+\.[0-9]+\.[0-9]+$/m', $workflow);
+        foreach (['KCODE_SHA256', 'KCODE_BUNDLE_SHA256', 'GH_CLI_SHA256'] as $pin) {
+            self::assertMatchesRegularExpression('/^  ' . $pin . ': [a-f0-9]{64}$/m', $workflow);
+        }
+
+        foreach (['KCODE_TAG_OBJECT', 'KCODE_SOURCE_COMMIT'] as $pin) {
+            self::assertMatchesRegularExpression('/^  ' . $pin . ': [a-f0-9]{40}$/m', $workflow);
+        }
+
+        self::assertSame(2, substr_count($workflow, 'run: bash tools/ci/install-admitted-devkit.sh'));
+        $installer = self::document('tools/ci/install-admitted-devkit.sh');
+        foreach ([
+            'set -euo pipefail',
+            '.verification.verified == true',
+            '.verification.reason == "valid"',
+            'sha256sum -c kcode.phar.sha256',
+            'sha256sum -c -',
+            '"$verifier" attestation verify kcode.phar',
+            'https://github.com/cli/cli/releases/download/',
+            'sha256sum -c -',
+            '"$verifier" --version',
+            '--bundle kcode.phar.sigstore.json',
+            '--signer-workflow',
+            '--source-ref refs/heads/main',
+            '--source-digest "$KCODE_SOURCE_COMMIT"',
+            '--deny-self-hosted-runners --format json',
+            'verified-attestation.json',
+        ] as $control) {
+            self::assertStringContainsString($control, $installer);
+        }
+    }
+
     // ── Documentation ────────────────────────────────────────────────────
 
     #[Test]

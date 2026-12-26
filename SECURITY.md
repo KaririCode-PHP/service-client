@@ -55,10 +55,10 @@ application ─► ServiceRequest (validated) ─► interceptors ─► transpo
 | Credentials sent to another origin | Redirects are returned, not followed (`follow_location` 0); credentials are added per service by `AuthInterceptor` in its `ServiceConfiguration` | Registering `AuthInterceptor` globally sends the credentials to every service (README) | V9 Self-contained Tokens, V12 Secure Communication |
 | Interception of traffic | TLS peers and names are verified (`verify_peer`, `verify_peer_name`); endpoints default to TLS | Plain HTTP is used when an endpoint sets `tls: false`; a deployment that disables verification in php.ini is outside the package | V12 Secure Communication |
 | Secrets in logs and traces | Messages name services, headers, methods and statuses, never header values, payloads, bodies or URLs (PHP's warning, which holds the URL, is not repeated); `LoggingInterceptor` logs no headers or bodies; tokens, keys and passwords are `#[\SensitiveParameter]` | The application's own logging of requests and responses | V16 Security Logging and Error Handling |
-| A remote service that never answers or streams without end | The read timeout comes from the request, the service, `TimeoutInterceptor` or `HttpTransport` (30 s); bodies over `maxResponseBytes` (16 MiB) are refused | The timeout bounds each wait, not the whole call; an SSE stream lasts as long as events keep coming | V2 Validation and Business Logic |
+| A remote service that never answers or streams without end | The read timeout comes from the request, service configuration or transport; unary bodies over `maxResponseBytes` (16 MiB) are refused; an explicitly enabled POST stream also requires a raw-byte ceiling (ADR-013) | The read timeout bounds silence, not total elapsed execution; legacy GET streams retain their lifetime semantics | V2 Validation and Business Logic |
 | A failing dependency taking callers down | `CircuitBreakerInterceptor` or `CircuitBreakerBridge` reject calls while a service fails; `RateLimitInterceptor` or `RateLimiterBridge` cap the rate | The built-in breaker and limiter live in process memory, per worker | V2 Validation and Business Logic |
 | A retry that repeats an effect | `RetryInterceptor` repeats a possibly-processed request (500, 502, 504, timeouts, dropped connections) only for idempotent methods or with an Idempotency-Key header (ADR-009) | An Idempotency-Key helps only if the remote service honours it | V2 Validation and Business Logic |
-| A malformed or hostile response | Bodies are returned as strings; `json()` decodes with a depth limit and throws ResponseException (6430) on invalid JSON; SSE is parsed per the standard, and a non-event-stream response fails | The application interprets the data it receives | V1 Encoding and Sanitization |
+| A malformed or hostile response | Bodies are returned as strings; `json()` decodes with a depth limit and throws ResponseException (6430) on invalid JSON; event framing is parsed and a non-event-stream response fails | The application interprets the data it receives | V1 Encoding and Sanitization |
 | An endpoint that changes the URL's authority | `ServiceEndpoint` accepts only host names and IP addresses, ports 1–65535 and plain base paths | Endpoints come from the application's configuration or resolver | V13 Configuration |
 
 ## ASVS 5.0 requirement map
@@ -75,7 +75,7 @@ application; the threat model above gives the reasoning. Requirement texts:
 | V12.3.2 certificate validation | 2 | the stream context sets `verify_peer` and `verify_peer_name` | keep verification on in php.ini | `HttpStream` (stream context) |
 | V13.2.1 authenticated backend calls | 2 | `AuthInterceptor` adds credentials per service, from a `CredentialProvider` or `TokenSource` | register it per service, never globally | `fromProviderAsksForTheEndpointsCredentials` |
 | V13.2.4 outbound allowlist | 2 | requests go to the endpoints the configuration or resolver names; `ServiceEndpoint` accepts host names, IP addresses, ports 1–65535 and plain base paths, and a request path is always joined after a `/`, so it cannot change the authority | build endpoints from configuration, never from request data | `aRequestWithoutAnEndpointMustGoThroughTheClient`, `ServiceEndpoint` |
-| V15.2.2 resource-demanding functionality | 2 | every wait has a read timeout (30 s by default) and bodies over `maxResponseBytes` (16 MiB) are refused; circuit breakers and rate limiters keep a failing service from tying up workers | set timeouts per service; keep `maxResponseBytes` near the largest body expected | `aSlowAnswerTimesOut`, `aBodyThatStallsTimesOut`, `aBodyOverTheLimitIsRefused`, `circuitsAreKeptPerService` |
+| V15.2.2 resource-demanding functionality | 2 | unary HTTP uses a read timeout (30 s by default) and refuses bodies over `maxResponseBytes` (16 MiB); ADR-013 requires a host-selected raw-byte ceiling for explicit POST streams; GET streams retain their legacy lifetime semantics | an idle read timeout is not an end-to-end deadline; choose a practical body/POST byte ceiling and independently supervise time and cancellation | `aSlowAnswerTimesOut`, `aBodyThatStallsTimesOut`, `aBodyOverTheLimitIsRefused`; draft POST controls `PostEventStreamTest::exactRawByteBudgetIncludesCommentsAndFraming` and `postStreamIdleTimeoutDoesNotAdmitASecondEvent` |
 | V15.3.2 redirects | 2 | redirects are returned, not followed (`follow_location` 0), so credentials never travel to another origin | follow a redirect only after checking its target | `Integration\HttpTransportTest::aRedirectIsReturnedNotFollowed` |
 | V16.2.5 sensitive data in logs | 2 | messages name services, valid header names and statuses, never header values, payloads, bodies, URLs or a rejected value, and the reasons of PHP's JSON functions and stream wrapper stay in the previous exception (ADR-012); `LoggingInterceptor` logs no headers or bodies; tokens, keys and passwords are `#[\SensitiveParameter]` | do not log request headers, payloads or response bodies | `aRefusedConnectionChainsTheCauseButNotTheUrl`, `secretsStayOutOfStackTraces`, `jsonRejectsAnInvalidBodyWithoutRepeatingIt` |
 | V16.4.1 log injection | 2 | names in messages are quoted with control characters neutralised | — | `ExceptionTest::quotedNamesCannotForgeALogLine` |
@@ -96,10 +96,18 @@ No secrets are committed: `kcode secret:scan` and its self-test run in CI.
   advisories, and scans the tree for secrets.
 - `composer sbom` writes a CycloneDX 1.5 document; CI keeps it as a build
   artifact.
-- The toolchain is pinned in `devkit.php`; CI installs kcode with a
-  verified checksum, pins every action by its full commit SHA and runs
+- The toolchain is pinned in `devkit.php`; CI is configured to install kcode only after verifying the pinned signed tag,
+  PHAR checksum and its pinned build-attestation bundle; it pins every action by its full commit SHA and runs
   the dependency review on pull requests.
 - Release tags are created by the maintainer (Spec V4.3.3 §32).
+
+## POST event-stream candidate limits
+
+The [admission review](docs/quality/POST-STREAM-ADMISSION.md) distinguishes
+development CI from the measured performance gate and owner-governed G6.
+ADR-013's scope does not establish absolute deadlines, cancellation while a
+generator is retained, or remote charge cancellation. A partial or failed
+POST stream does not authorize a retry or prove that no charge occurred.
 
 ## Hardening checklist for applications
 
@@ -107,8 +115,9 @@ No secrets are committed: `kcode secret:scan` and its self-test run in CI.
 - Keep endpoints on TLS; leave peer verification on.
 - Send an `Idempotency-Key` with non-idempotent requests you want
   retried, and only to services that honour it.
-- Set timeouts per service; keep `maxResponseBytes` near the largest body
-  you expect.
+- Set idle timeouts per service; keep `maxResponseBytes` and an explicit POST
+  stream ceiling near the largest body you expect. Independent execution
+  deadlines and cancellation are separate from an idle timeout.
 - Do not log request headers, payloads or response bodies that may hold
   personal data or credentials.
 
