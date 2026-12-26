@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\ServiceClient\Core\Interceptor;
 
 use KaririCode\ServiceClient\Contract\Interceptor;
+use KaririCode\ServiceClient\Contract\StreamInterceptor;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
@@ -38,7 +39,7 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * @api
  */
-final readonly class TracingInterceptor implements Interceptor
+final readonly class TracingInterceptor implements Interceptor, StreamInterceptor
 {
     /** A trace ID: 32 lower-case hex digits, not all zeros. */
     private const string TRACE_ID = '/\A(?!0{32})[0-9a-f]{32}\z/';
@@ -49,13 +50,31 @@ final readonly class TracingInterceptor implements Interceptor
     #[\Override]
     public function intercept(ServiceRequest $request, callable $next): ServiceResponse
     {
+        [$traced, $traceId] = $this->traced($request);
+
+        return $next($traced)->withMetadata(['trace_id' => $traceId]);
+    }
+
+    #[\Override]
+    public function interceptStream(ServiceRequest $request, callable $next): \Generator
+    {
+        [$traced, $traceId] = $this->traced($request);
+
+        foreach ($next($traced) as $key => $event) {
+            yield $key => $event->withMetadata(['trace_id' => $traceId]);
+        }
+    }
+
+    /** @return array{ServiceRequest, string} */
+    private function traced(ServiceRequest $request): array
+    {
         $traceId = $this->traceId();
         $spanId = bin2hex(random_bytes(8));
         $traced = $request
             ->withHeaders(['traceparent' => "00-{$traceId}-{$spanId}-01"])
             ->withMetadata(['_trace_id' => $traceId, '_span_id' => $spanId]);
 
-        return $next($traced)->withMetadata(['trace_id' => $traceId]);
+        return [$traced, $traceId];
     }
 
     public static function w3c(): self

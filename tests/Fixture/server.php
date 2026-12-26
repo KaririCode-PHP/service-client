@@ -64,6 +64,12 @@ switch (true) {
         $send($count <= (int) ($query['fail'] ?? 0) ? 503 : 200, (string) $count);
         break;
 
+    case $path === '/sse-policy':
+        $classification = ($_SERVER['HTTP_X_STREAM_PROBE'] ?? '') === 'present'
+            && str_starts_with($_SERVER['HTTP_TRACEPARENT'] ?? '', '00-') ? 'accepted' : 'missing';
+        $send(200, "data: {$classification}\n\n", 'text/event-stream');
+        break;
+
     case $path === '/sse-inspect':
         header('Content-Type: text/event-stream; charset=utf-8');
         $event('data: ' . json_encode([

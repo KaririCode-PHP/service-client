@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Tests\Integration;
 
+use KaririCode\ServiceClient\Core\Interceptor\AuthInterceptor;
 use KaririCode\ServiceClient\Core\Interceptor\RetryInterceptor;
+use KaririCode\ServiceClient\Core\Interceptor\TracingInterceptor;
 use KaririCode\ServiceClient\Core\MapServiceResolver;
 use KaririCode\ServiceClient\Core\ServiceClient;
 use KaririCode\ServiceClient\Core\ServiceClientFactory;
@@ -244,6 +246,16 @@ final class PostEventStreamTest extends TestCase
         }
     }
 
+    #[Test]
+    public function streamHeadersReachThePostTransport(): void
+    {
+        $request = ServiceRequest::ssePost('provider', '/sse-policy', []);
+        $events = iterator_to_array($this->client()->stream($request), false);
+        self::assertCount(1, $events);
+        self::assertSame('accepted', $events[0]->body);
+        self::assertArrayHasKey('trace_id', $events[0]->metadata);
+    }
+
     private function client(?int $limit = 1024): ServiceClient
     {
         $resolver = new MapServiceResolver();
@@ -252,6 +264,8 @@ final class PostEventStreamTest extends TestCase
         $transports->registerStreamingTransport(new SseTransport(maxPostResponseBytes: $limit));
 
         return ServiceClientFactory::create()->withResolver($resolver)->withTransports($transports)
+            ->addGlobalStreamInterceptor(AuthInterceptor::apiKey('present', 'X-Stream-Probe'))
+            ->addGlobalStreamInterceptor(TracingInterceptor::w3c())
             ->addGlobalInterceptor(new RetryInterceptor(maxAttempts: 3))->build();
     }
 }
