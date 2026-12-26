@@ -173,6 +173,15 @@ new RetryInterceptor(maxAttempts: 4, backoff: new Backoff(baseDelayMs: 100, maxD
 | `SseTransport` | Sse | Fails on a status outside 2xx or a content type other than `text/event-stream`; events carry `event_type` and `last_event_id` |
 | `WebSocketTransport` | WebSocket | Opens channels through your factory (Amp, Ratchet, Swoole) |
 
+The unreleased runtime candidate implements [ADR-013](docs/adr/ADR-013-bounded-post-event-stream.md):
+an explicit `ServiceRequest::ssePost()` requires a transport instantiated with
+a host-selected positive `maxPostResponseBytes`. The POST opening reuses the
+HTTP body and header policy. The byte limit covers framing and comments; the
+existing GET entry point retains its lifetime semantics. This is a development
+candidate, not a released capability, a provider-level cancellation guarantee
+or an end-to-end deadline. The stream does not automatically reopen or retry.
+
+
 ```php
 // illustrative — needs your gRPC stubs
 $transports->registerTransport(new GraphqlTransport(new HttpTransport()));

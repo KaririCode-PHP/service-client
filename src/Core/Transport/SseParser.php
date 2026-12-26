@@ -63,7 +63,7 @@ final readonly class SseParser
             [$field, $value] = $this->field($line);
 
             match ($field) {
-                'data' => $data = $data === null ? $value : $data . "\n" . $value,
+                'data' => $data === null ? $data = $value : $data .= "\n" . $value,
                 'event' => $type = $value,
                 'id' => $id = str_contains($value, "\0") ? $id : $value,
                 default => null,

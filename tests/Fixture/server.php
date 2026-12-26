@@ -64,6 +64,52 @@ switch (true) {
         $send($count <= (int) ($query['fail'] ?? 0) ? 503 : 200, (string) $count);
         break;
 
+    case $path === '/sse-inspect':
+        header('Content-Type: text/event-stream; charset=utf-8');
+        $event('data: ' . json_encode([
+            'method' => $_SERVER['REQUEST_METHOD'] ?? '',
+            'body' => (string) file_get_contents('php://input'),
+            'content_type' => $_SERVER['CONTENT_TYPE'] ?? null,
+        ], JSON_THROW_ON_ERROR) . "\n\n");
+        break;
+
+    case $path === '/sse-quoted-media':
+        $send(200, "data: valid\n\n", 'text/event-stream; example="a,b"');
+        break;
+
+    case $path === '/sse-escaped-media':
+        $send(200, "data: valid\n\n", 'text/event-stream; example="a\",b"');
+        break;
+
+    case $path === '/sse-malformed-media':
+        $send(200, "data: invalid\n\n", 'text/event-stream; example="unclosed');
+        break;
+
+    case $path === '/sse-ambiguous-media':
+        header('Content-Type: text/event-stream; charset=utf-8', false);
+        header('Content-Type: text/html', false);
+        $event("data: invalid\n\n");
+        break;
+
+    case $path === '/sse-byte-boundary':
+        $send(200, ": ignored\n\ndata: x\n\n", 'text/event-stream');
+        break;
+
+    case $path === '/sse-post-once':
+        $file = sys_get_temp_dir() . '/kariricode-sc-stream-' . preg_replace('/\W/', '', (string) ($query['key'] ?? 'x'));
+        $count = (int) @file_get_contents($file) + 1;
+        file_put_contents($file, (string) $count);
+        $send((int) ($query['status'] ?? 200), "data: whole\n\ndata: cut", 'text/event-stream');
+        break;
+
+    case $path === '/sse-pseudo-media':
+        $send(200, "data: not-sse\n\n", 'text/event-stream-invalid');
+        break;
+
+    case $path === '/sse-many-bytes':
+        $send(200, 'data: ' . str_repeat('x', 1_048_576) . "\n\n", 'text/event-stream');
+        break;
+
     case $path === '/sse':
         header('Content-Type: text/event-stream');
         header('Cache-Control: no-cache');

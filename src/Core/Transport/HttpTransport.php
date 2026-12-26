@@ -7,7 +7,6 @@ namespace KaririCode\ServiceClient\Core\Transport;
 use KaririCode\ServiceClient\Contract\Transport;
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
-use KaririCode\ServiceClient\Exception\RequestException;
 use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
@@ -58,7 +57,7 @@ final readonly class HttpTransport implements Transport
     #[\Override]
     public function send(ServiceRequest $request): ServiceResponse
     {
-        [$body, $contentType] = $this->encode($request);
+        [$body, $contentType] = HttpRequestBody::encode($request);
         $outgoing = $body !== null && $request->header('Content-Type') === null ? $request->withHeaders(['Content-Type' => $contentType]) : $request;
         $timeout = $request->timeoutSeconds ?? $this->defaultTimeoutSeconds;
         $start = hrtime(true);
@@ -82,30 +81,6 @@ final readonly class HttpTransport implements Transport
     public function supports(Protocol $protocol): bool
     {
         return $protocol === Protocol::Http;
-    }
-
-    /**
-     * The body to send and the content type it implies.
-     *
-     * @return array{0: string|null, 1: string}
-     *
-     * @throws RequestException When the payload cannot be encoded as JSON
-     */
-    private function encode(ServiceRequest $request): array
-    {
-        if ($request->payload === null) {
-            return [null, ''];
-        }
-
-        if (is_string($request->payload)) {
-            return [$request->payload, 'application/octet-stream'];
-        }
-
-        try {
-            return [json_encode(value: $request->payload, flags: JSON_THROW_ON_ERROR), 'application/json'];
-        } catch (\JsonException $exception) {
-            throw RequestException::payloadNotJson($exception);
-        }
     }
 
     /**

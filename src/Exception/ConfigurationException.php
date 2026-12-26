@@ -158,6 +158,14 @@ final class ConfigurationException extends ConfigurationBase implements ServiceC
         return $invalid;
     }
 
+    public static function postStreamLimitInvalid(): self
+    {
+        $invalid = new self(ScCode::InvalidConfiguration, 'Invalid SseTransport configuration: the POST response size limit is out of range.');
+        $invalid->component = 'SseTransport';
+
+        return $invalid;
+    }
+
     public static function httpLimitsNotPositive(): self
     {
         $invalid = new self(ScCode::InvalidConfiguration, 'Invalid HttpTransport configuration: the default timeout and the response size limit must be greater than zero.');

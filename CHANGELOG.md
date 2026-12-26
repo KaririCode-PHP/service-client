@@ -6,6 +6,22 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The development candidate implements ADR-013: explicitly enabled POST
+  event-stream opening through the existing HTTP transport, with a host-selected
+  raw-response byte ceiling and shared unary HTTP body encoding. This is not
+  a released API or a provider-level deadline/cancellation guarantee.
+
+### Fixed
+
+- Refuse look-alike or ambiguous event-stream response media types. Refuse an
+  unsupported streaming method instead of silently turning it into GET.
+- Bound individual POST reads to small fragments so a large configured ceiling
+  cannot cause an allocation of the entire ceiling before a response arrives.
+- Append multiline event data without copying the accumulated prefix for each
+  new data line; preserve event framing and data order.
+
 ## [5.1.0] — 2026-12-17
 
 Conformance with KaririCode Specification 4.8.1 (ADR-012). Nothing a 5.0
