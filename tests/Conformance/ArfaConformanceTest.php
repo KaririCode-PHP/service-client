@@ -478,7 +478,9 @@ final class ArfaConformanceTest extends TestCase
     public function documentationFollowsTheCanonicalLayout(): void
     {
         $adrs = self::glob('/docs/adr/ADR-*.md');
-        self::assertCount(12, $adrs);
+        self::assertCount(13, $adrs);
+        self::assertContains(self::ROOT . '/docs/adr/ADR-013-bounded-post-event-stream.md', $adrs);
+        self::assertStringContainsString('Accepted by the maintainer on 2026-12-26', self::document('docs/adr/ADR-013-bounded-post-event-stream.md'));
 
         foreach ($adrs as $path) {
             $adr = (string) file_get_contents($path);
