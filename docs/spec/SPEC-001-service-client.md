@@ -85,8 +85,43 @@ pipeline. Unary and stream interceptors are separate lists.
 | HttpTransport | HTTP/1.1 over PHP's stream wrapper; JSON for non-string payloads, octet-stream for strings unless Content-Type is set; redirects returned; TLS verified; read timeout from the request or the default (30 s); bodies up to 16 MiB |
 | GraphqlTransport | POST of the envelope to `path` or /graphql; `data` as the body, `errors` in `graphql_errors`; the HTTP status kept; non-JSON HTTP errors passed through |
 | GrpcTransport | invoker(target `host:port`, method, message, metadata) → `[message, status]`; status code mapped to HTTP (google.rpc.Code); a missing status fails (6420) |
-| SseTransport | GET with Accept: text/event-stream; non-2xx fails (6421), another content type fails (6420); events per WHATWG HTML §9.2.6 with `event_type` and `last_event_id` |
+| SseTransport | Existing GET with Accept: text/event-stream; accepted, not yet released POST target in §7.1; non-2xx fails (6421), another content type fails (6420); events per WHATWG HTML §9.2.6 with `event_type` and `last_event_id` |
 | WebSocketTransport | channel factory(request) → Channel; anything else fails (6420) |
+
+### 7.1 Bounded POST event-stream target (ADR-013)
+
+Status: accepted on 2026-12-26 for a future minor release. The requirements
+below amend the GET-only transport description, not the capabilities of an
+already published package. Runtime implementation and admission remain separate.
+
+- **SC-POST-01:** `ServiceRequest::ssePost(service: ..., path: ..., payload: ...)`
+  MUST select POST. `SseTransport` MUST refuse POST before network I/O unless
+  the host sets a positive, finite `maxPostResponseBytes`. Other unsupported
+  methods MUST fail with SC_6471 rather than silently send GET.
+- **SC-POST-02:** The existing HttpStream and shared HTTP body policy MUST
+  carry the supplied body and explicit Content-Type; string and JSON defaults,
+  header/path checks, TLS verification, and no redirect behavior are retained.
+- **SC-POST-03:** An opening MUST have a 2xx status and exactly one
+  case-insensitive `text/event-stream` media type essence. Look-alikes, repeated
+  singleton Content-Type, unquoted joined values and unterminated quoted
+  parameters MUST be refused. A legal quoted comma is not a joined value.
+- **SC-POST-04:** A POST MUST count raw response bytes including event framing
+  and comments before parsing, detect at most one byte above the ceiling and
+  refuse with SC_6422 without yielding an incomplete over-limit event.
+  The host selects a practical ceiling; the byte ceiling is not a global PHP
+  memory limit.
+- **SC-POST-05:** Iteration MUST remain lazy, and the connection MUST close
+  when the stream generator terminates or is released. No automatic redirect,
+  reconnect or retry is introduced. Unary retry policy does not apply to a
+  stream, and uncertain effects or charges remain uncertain.
+- **SC-POST-06:** The established legitimate GET stream entry point retains
+  its lifetime semantics. No end-to-end deadline, independent cancellation
+  channel, provider terminal state, UTF-8, CR-only line interoperability, token
+  limit, accounting or authorization claim follows from this transport target.
+
+The concrete compatibility, negative, byte-boundary and actual loopback
+acceptance oracles are defined in [ADR-013](../adr/ADR-013-bounded-post-event-stream.md).
+All applicable KaririCode gates remain mandatory before release.
 
 ## 8. Error Model
 

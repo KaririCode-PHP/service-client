@@ -68,6 +68,16 @@ package needs no ext-curl. The tarball's use of it had these defects:
    as the standard says (`SseParser`) and reports `last_event_id`; the
    read timeout is the request's, or PHP's default_socket_timeout.
 
+### Accepted extension (2026-12-26)
+
+[ADR-013](ADR-013-bounded-post-event-stream.md) amends the decision for the
+future minor release: legitimate GET opening remains, explicitly enabled
+bounded POST opening uses the same HttpStream and body encoding policy
+(decisions 1–5), and decision 6's media-type rejection requires the exact
+essence with no ambiguous singleton. No redirect or automatic reopening is
+introduced. This is an accepted requirement, not a statement that the
+currently released implementation already supports POST.
+
 ## Consequences
 
 ### Positive

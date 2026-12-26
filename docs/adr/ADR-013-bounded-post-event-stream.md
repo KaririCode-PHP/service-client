@@ -2,8 +2,9 @@
 
 ## Status
 
-Proposed — compatibility spike, not an accepted implementation, public API,
-release candidate, security certification or production admission.
+Accepted by the maintainer on 2026-12-26 — normative target for a future minor
+release. This decision does not establish an implemented or released public
+API, a release candidate, security certification or production admission.
 
 ## Date
 
@@ -14,8 +15,9 @@ release candidate, security certification or production admission.
 AI Platform ADR-002 and blueprint D-05 assign POST-opened model response
 streams to Service Client, not to a second HTTP implementation in an AI package.
 The portfolio requires a compatibility spike first. Service Client SPEC-001 §7
-and ADR-008 currently specify GET event streams. A new owner decision and its
-own pull request and gates are required before a minor version may admit POST.
+and ADR-008 previously specified GET event streams. This accepted decision
+adds the POST target; implementation must follow in a separate pull request
+and satisfy the applicable gates before a minor version may admit POST.
 
 The measured baseline is Service Client commit
 `e08fdf7fb9e5ee293a27ed136a0e0a5e50654de9`. The full Service Client path
@@ -25,7 +27,7 @@ explicitly contained POST and a JSON payload. It accepted the media type
 spike treats them as concrete compatibility and boundary findings, not provider
 integration or application authorization evidence.
 
-## Decision (proposed)
+## Decision
 
 1. Expose a specific `ServiceRequest::ssePost(service: ..., path: ..., payload: ...)`
    named constructor. The transport must require a host-configured positive
@@ -56,7 +58,7 @@ integration or application authorization evidence.
    effects; the application must retain unknown outcomes/accounting rather than
    assume that no charge occurred. Custom host stream interceptors require
    separate review.
-6. Preserve the existing idle timeout behavior. This proposal does **not**
+6. Preserve the existing idle timeout behavior. This decision does **not**
    establish an end-to-end monotonic deadline, an independent cancellation
    channel, CR-only line interoperability, UTF-8 validation, provider terminal
    validation, token limits, usage reconciliation or application authorization.
@@ -73,9 +75,9 @@ HTTP client.
 
 Compatibility: legitimate GET callers preserve their previous API and
 response lifetime. Existing callers that passed unsupported method values and
-relied on silently coercing them to GET now fail; this is intentional and must
-be approved explicitly. Strict media-type handling also refuses previously
-accepted malformed responses.
+relied on silently coercing them to GET will fail under the new implementation;
+this intentional compatibility boundary is accepted by this decision. Strict
+media-type handling will also refuse previously accepted malformed responses.
 
 Negative: adopting POST does not alone satisfy KC-AI-010-R04/R11/R12. Before
 admission, verify both PHP versions, full DevKit quality, mutation, security,
@@ -109,6 +111,6 @@ live-provider evidence.
   19, 24 and 30–32; ARFA 1.3. The installed admitted DevKit 1.12.1 checks the
   older 4.8.1 manifest; its actual gates and thresholds remain in force.
 
-The experimental code and proof are independent from a future owner admission
-decision. No unsigned tag, release, default transport mutation on main or
-provider request is authorized by this record.
+The experimental code and proof are independent from implementation review
+and release admission. No unsigned tag, release, default transport mutation
+on main or provider request is authorized by this record.
