@@ -8,6 +8,9 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Opt in to stream authentication, tracing, idle timeouts, lifecycle logging,
+  rate admission and manual circuit breaker permits without automatic replay.
+
 - The development candidate implements ADR-013: explicitly enabled POST
   event-stream opening through the existing HTTP transport, with a host-selected
   raw-response byte ceiling and shared unary HTTP body encoding. This is not

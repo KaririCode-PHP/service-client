@@ -6,6 +6,7 @@ namespace KaririCode\ServiceClient\Integration;
 
 use KaririCode\Contract\Resilience\RateLimiter;
 use KaririCode\ServiceClient\Contract\Interceptor;
+use KaririCode\ServiceClient\Contract\StreamInterceptor;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
@@ -37,17 +38,36 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * @api
  */
-final readonly class RateLimiterBridge implements Interceptor
+final readonly class RateLimiterBridge implements Interceptor, StreamInterceptor
 {
     public function __construct(private RateLimiter $limiter, private string $keyPrefix = 'service-client:') {}
 
     #[\Override]
     public function intercept(ServiceRequest $request, callable $next): ServiceResponse
     {
+        return $this->denial($request) ?? $next($request);
+    }
+
+    #[\Override]
+    public function interceptStream(ServiceRequest $request, callable $next): \Generator
+    {
+        $denial = $this->denial($request);
+
+        if ($denial !== null) {
+            yield $denial;
+
+            return;
+        }
+
+        yield from $next($request);
+    }
+
+    private function denial(ServiceRequest $request): ?ServiceResponse
+    {
         $decision = $this->limiter->attempt($this->keyPrefix . $request->service);
 
         if ($decision->allowed) {
-            return $next($request);
+            return null;
         }
 
         return new ServiceResponse(

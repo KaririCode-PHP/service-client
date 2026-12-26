@@ -6,6 +6,7 @@ namespace KaririCode\ServiceClient\Core\Interceptor;
 
 use KaririCode\ServiceClient\Contract\CredentialProvider;
 use KaririCode\ServiceClient\Contract\Interceptor;
+use KaririCode\ServiceClient\Contract\StreamInterceptor;
 use KaririCode\ServiceClient\Contract\TokenSource;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
@@ -46,7 +47,7 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * @api
  */
-final readonly class AuthInterceptor implements Interceptor
+final readonly class AuthInterceptor implements Interceptor, StreamInterceptor
 {
     /**
      * @param \Closure(ServiceRequest): mixed        $headers
@@ -64,6 +65,12 @@ final readonly class AuthInterceptor implements Interceptor
         }
 
         return $next($request->withHeaders($this->headersFrom($this->refreshedHeaders, $request)));
+    }
+
+    #[\Override]
+    public function interceptStream(ServiceRequest $request, callable $next): \Generator
+    {
+        yield from $next($request->withHeaders($this->headersFrom($this->headers, $request)));
     }
 
     // ── Named Constructors ───────────────────────────────────────────────

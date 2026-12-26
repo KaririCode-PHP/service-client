@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\ServiceClient\Core\Interceptor;
 
 use KaririCode\ServiceClient\Contract\Interceptor;
+use KaririCode\ServiceClient\Contract\StreamInterceptor;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
@@ -35,7 +36,7 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * @api
  */
-final readonly class TimeoutInterceptor implements Interceptor
+final readonly class TimeoutInterceptor implements Interceptor, StreamInterceptor
 {
     /** @throws ConfigurationException When the default is not greater than zero */
     public function __construct(private float $defaultTimeoutSeconds = 30.0)
@@ -49,5 +50,11 @@ final readonly class TimeoutInterceptor implements Interceptor
     public function intercept(ServiceRequest $request, callable $next): ServiceResponse
     {
         return $next($request->timeoutSeconds === null ? $request->withTimeout($this->defaultTimeoutSeconds) : $request);
+    }
+
+    #[\Override]
+    public function interceptStream(ServiceRequest $request, callable $next): \Generator
+    {
+        yield from $next($request->timeoutSeconds === null ? $request->withTimeout($this->defaultTimeoutSeconds) : $request);
     }
 }

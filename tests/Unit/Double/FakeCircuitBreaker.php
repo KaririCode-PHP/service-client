@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Tests\Unit\Double;
 
-use KaririCode\Contract\Resilience\CircuitBreaker;
+use KaririCode\Contract\Resilience\CallPermit;
+use KaririCode\Contract\Resilience\ManualCircuitBreaker;
 
 /**
  * A circuit breaker of kariricode/contract that records the failures its
  * operations throw, and rejects every call while it holds a rejection.
  */
-final class FakeCircuitBreaker implements CircuitBreaker
+final class FakeCircuitBreaker implements ManualCircuitBreaker
 {
     /** @var list<\Throwable> */
     public private(set) array $failures = [];
@@ -44,4 +45,35 @@ final class FakeCircuitBreaker implements CircuitBreaker
     {
         return $this->rejection !== null;
     }
+
+    #[\Override]
+    public function tryAcquirePermit(): ?CallPermit
+    {
+        return $this->isOpen() ? null : $this->acquirePermit();
+    }
+
+    #[\Override]
+    public function acquirePermit(): CallPermit
+    {
+        if ($this->rejection !== null) {
+            throw $this->rejection;
+        }
+
+        return new class implements CallPermit {};
+    }
+
+    #[\Override]
+    public function recordSuccess(CallPermit $permit): void
+    {
+        ++$this->successes;
+    }
+
+    #[\Override]
+    public function recordFailure(CallPermit $permit, \Throwable $error): void
+    {
+        $this->failures[] = $error;
+    }
+
+    #[\Override]
+    public function releasePermit(CallPermit $permit): void {}
 }

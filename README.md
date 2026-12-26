@@ -311,3 +311,38 @@ See [CHANGELOG.md](CHANGELOG.md).
 ## License
 
 [MIT](https://github.com/KaririCode-PHP/devkit/blob/main/LICENSE) © Walmir Silva / KaririCode Framework
+
+### Opt-in stream controls
+
+Register policies with `addGlobalStreamInterceptor()` in this order.
+The unary pipeline stays separate. Use a dedicated client per trusted
+credential audience and breaker scope.
+
+```php
+// $factory is a configured ServiceClientFactory. The host provides
+// the logger, Contract RateLimiter, token source and ManualCircuitBreaker.
+$client = $factory
+    ->addGlobalStreamInterceptor(new \KaririCode\ServiceClient\Core\Interceptor\LoggingInterceptor($logger->info(...)))
+    ->addGlobalStreamInterceptor(new \KaririCode\ServiceClient\Integration\RateLimiterBridge($limiter))
+    ->addGlobalStreamInterceptor(\KaririCode\ServiceClient\Core\Interceptor\AuthInterceptor::fromTokenSource($source, $audience))
+    ->addGlobalStreamInterceptor(new \KaririCode\ServiceClient\Core\Interceptor\TimeoutInterceptor(5.0))
+    ->addGlobalStreamInterceptor(\KaririCode\ServiceClient\Core\Interceptor\TracingInterceptor::w3c())
+    ->addGlobalStreamInterceptor(new \KaririCode\ServiceClient\Integration\StreamCircuitBreakerBridge($breaker))
+    ->build();
+```
+
+Admission runs on first iteration. A local refusal yields one 429 response
+with Retry-After and rate_limited metadata. Check status before parsing data.
+Credentials are resolved once. No refresh or replay occurs on 401.
+The timeout fills a missing idle timeout, preserving explicit values.
+Each event carries the stream trace ID. Logging records service, lifecycle
+outcome and elapsed time only. Completed means normal generator exhaustion,
+including a locally generated response. It does not certify provider success.
+
+Place the breaker immediately around a transport such as SSE that throws
+on opening failure. It holds one permit through iteration and reports
+exceptions to the breaker. To cancel locally, drop all generator references
+in a finally block. Breaking a loop alone may leave the stream open.
+An abandoned active generator reports ChannelClosed to the breaker.
+Configure its failure classifier accordingly. No independent interruption
+of a blocked read, remote cancellation or billing outcome is guaranteed.

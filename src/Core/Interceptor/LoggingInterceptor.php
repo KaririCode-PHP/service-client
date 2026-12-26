@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\ServiceClient\Core\Interceptor;
 
 use KaririCode\ServiceClient\Contract\Interceptor;
+use KaririCode\ServiceClient\Contract\StreamInterceptor;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
@@ -35,7 +36,7 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * @api
  */
-final readonly class LoggingInterceptor implements Interceptor
+final readonly class LoggingInterceptor implements Interceptor, StreamInterceptor
 {
     /** @param \Closure(string, array<string, mixed>): void $logger */
     public function __construct(private \Closure $logger) {}
@@ -57,6 +58,32 @@ final readonly class LoggingInterceptor implements Interceptor
         ($this->logger)('ServiceClient call completed', [...$context, 'status' => $response->statusCode, 'duration_ms' => $this->elapsed($start)]);
 
         return $response;
+    }
+
+    #[\Override]
+    public function interceptStream(ServiceRequest $request, callable $next): \Generator
+    {
+        $start = hrtime(true);
+        $outcome = 'cancelled';
+
+        try {
+            yield from $next($request);
+            $outcome = 'completed';
+        } catch (\Throwable $failure) {
+            $outcome = 'failed';
+
+            throw $failure;
+        } finally {
+            try {
+                ($this->logger)('ServiceClient stream ended', [
+                    'service' => $request->service,
+                    'outcome' => $outcome,
+                    'duration_ms' => $this->elapsed($start),
+                ]);
+            } catch (\Throwable) {
+                // Diagnostics must not replace an upstream failure during cleanup.
+            }
+        }
     }
 
     private function elapsed(int $start): float
