@@ -106,6 +106,12 @@ final readonly class ServiceRequest
         return new self(service: $service, method: 'GET', protocol: Protocol::Sse, metadata: ['path' => $path]);
     }
 
+    /** Opens a bounded server event-stream by POST; requires a POST-enabled transport. */
+    public static function ssePost(string $service, string $path, mixed $payload): self
+    {
+        return new self(service: $service, method: 'POST', protocol: Protocol::Sse, payload: $payload, metadata: ['path' => $path]);
+    }
+
     /** The opening handshake of a WebSocket is a GET (RFC 6455 §4.1). */
     public static function websocket(string $service, string $path): self
     {

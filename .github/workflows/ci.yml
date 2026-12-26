@@ -2,7 +2,8 @@
 # supply chain of §32, through
 # KaririCode Devkit with the root configs (ADR-005). Actions are pinned by
 # commit SHA, with the release each pin resolves to in a comment; kcode is
-# pinned by version and SHA-256, and devkit.lock pins the tools it installs.
+# pinned to the signed tag, admitted artifact and attestation; devkit.lock
+# pins the tools it installs.
 name: CI
 
 on:
@@ -19,8 +20,13 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  KCODE_VERSION: 1.9.0
-  KCODE_SHA256: a60e91f4e53086d371afae19967cfca9de83092665de304c2cfe7f8d24176d4b
+  GH_CLI_VERSION: 2.108.0
+  GH_CLI_SHA256: 09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e
+  KCODE_VERSION: 1.13.0
+  KCODE_SHA256: 5594bcd8dcb01f74155a41282680096c3c578caeeb72477f6441706279d9bbed
+  KCODE_TAG_OBJECT: dc82b211ad8c33d96e0dd60007defe4b4eb35d28
+  KCODE_SOURCE_COMMIT: bc3bd674e5ec4aa685ead489cbe4174bf8d12015
+  KCODE_BUNDLE_SHA256: 4ee022d1959399a0f6d206849b8ce113d790d77498372920b8a5a97d7d5b1c4e
 
 jobs:
   gates:
@@ -46,11 +52,13 @@ jobs:
       - name: Install the locked runtime
         run: composer install --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
 
-      - name: Install kcode ${{ env.KCODE_VERSION }}, checksum verified
-        run: |
-          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
-          echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
-          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
+      - name: Verify admitted DevKit installer boundaries
+        run: bash tools/ci/test-install-admitted-devkit.sh
+
+      - name: Install admitted kcode ${{ env.KCODE_VERSION }}
+        env:
+          KCODE_GITHUB_API_TOKEN: ${{ github.token }}
+        run: bash tools/ci/install-admitted-devkit.sh
 
       - name: Install the toolchain pinned in devkit.php
         run: kcode init
@@ -58,8 +66,12 @@ jobs:
         run: kcode --no-docker spec:check
       - name: Algorithmic cost, the KC-PERF rules (Spec §13.3)
         run: kcode --no-docker perf:audit
-      - name: The PHP examples of the README and docs/ (§17.3)
-        run: kcode --no-docker docs:examples:run
+      - name: Documentation integrity and executable examples (§17)
+        run: |
+          kcode --no-docker docs:verify
+          kcode --no-docker docs:lint
+          kcode --no-docker docs:references
+          kcode --no-docker docs:examples:run
 
       - name: Style, PHPStan max, Psalm 1, complexity, the three suites, mutation
         run: composer check
@@ -93,11 +105,10 @@ jobs:
       - name: Resolve the lowest versions the constraints allow
         run: composer update --prefer-lowest --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
 
-      - name: Install kcode ${{ env.KCODE_VERSION }}, checksum verified
-        run: |
-          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo kcode.phar "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
-          echo "${KCODE_SHA256}  kcode.phar" | sha256sum -c -
-          sudo install -m 0755 kcode.phar /usr/local/bin/kcode
+      - name: Install admitted kcode ${{ env.KCODE_VERSION }}
+        env:
+          KCODE_GITHUB_API_TOKEN: ${{ github.token }}
+        run: bash tools/ci/install-admitted-devkit.sh
 
       - name: Install the toolchain pinned in devkit.php
         run: kcode init

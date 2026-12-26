@@ -49,6 +49,20 @@ final class SseParserTest extends TestCase
     }
 
     #[Test]
+    public function aLargeEventRetainsEveryDataLineInOrder(): void
+    {
+        $lines = (static function (): \Generator {
+            for ($i = 0; $i < 16_000; ++$i) {
+                yield 'data: ' . str_repeat('x', 64) . "\n";
+            }
+
+            yield "\n";
+        })();
+        $events = iterator_to_array(new SseParser()->events($lines), false);
+        self::assertSame([['message', str_repeat(str_repeat('x', 64) . "\n", 15_999) . str_repeat('x', 64), null]], $events);
+    }
+
+    #[Test]
     public function readsLinesLazily(): void
     {
         /** @var \ArrayObject<int, string> $read */

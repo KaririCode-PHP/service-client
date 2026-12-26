@@ -71,6 +71,11 @@ final class RequestException extends ValidationBase implements ServiceClientExce
         return new self(ScCode::InvalidMethod, 'The request method is not an HTTP token.');
     }
 
+    public static function unsupportedStreamMethod(): self
+    {
+        return new self(ScCode::InvalidMethod, 'The method is not enabled for this server event-stream transport.');
+    }
+
     public static function invalidPath(): self
     {
         return new self(ScCode::InvalidPath, 'Request path contains control characters or spaces.');

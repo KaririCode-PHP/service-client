@@ -6,6 +6,33 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The development candidate implements ADR-013: explicitly enabled POST
+  event-stream opening through the existing HTTP transport, with a host-selected
+  raw-response byte ceiling and shared unary HTTP body encoding. This is not
+  a released API or a provider-level deadline/cancellation guarantee.
+
+### Changed
+
+- Development CI verifies the signed and admitted DevKit 1.13.0 PHAR and
+  build attestation, using a step-local read-only credential only for tag
+  metadata. Existing conformance declarations, dependency locks, mandatory
+  gates and performance baseline remain unchanged.
+
+- Recalibrate the call instruction baseline solely on the signed v5.1.1
+  reference source for PHP 8.4.29, with its original workload, modes, locks
+  and 1% tolerance ([reference evidence](docs/quality/CALL-LANE-RECALIBRATION.md)).
+
+### Fixed
+
+- Refuse look-alike or ambiguous event-stream response media types. Refuse an
+  unsupported streaming method instead of silently turning it into GET.
+- Bound individual POST reads to small fragments so a large configured ceiling
+  cannot cause an allocation of the entire ceiling before a response arrives.
+- Append multiline event data without copying the accumulated prefix for each
+  new data line; preserve event framing and data order.
+
 ## [5.1.0] — 2026-12-17
 
 Conformance with KaririCode Specification 4.8.1 (ADR-012). Nothing a 5.0
