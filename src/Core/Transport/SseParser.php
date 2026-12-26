@@ -65,10 +65,16 @@ final readonly class SseParser
             match ($field) {
                 'data' => $data === null ? $data = $value : $data .= "\n" . $value,
                 'event' => $type = $value,
-                'id' => $id = str_contains($value, "\0") ? $id : $value,
+                'id' => $id = $this->eventId($id, $value),
                 default => null,
             };
         }
+    }
+
+    /** A NUL-containing id cannot replace the previous event ID. */
+    private function eventId(?string $previous, string $value): ?string
+    {
+        return str_contains($value, "\0") ? $previous : $value;
     }
 
     /**

@@ -29,6 +29,7 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Keep SSE event parsing within the Specification 4.10.1 cognitive complexity budget, preserving last-event-ID validation and lazy delivery.
 - Refuse look-alike or ambiguous event-stream response media types. Refuse an
   unsupported streaming method instead of silently turning it into GET.
 - Bound individual POST reads to small fragments so a large configured ceiling

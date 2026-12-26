@@ -21,6 +21,7 @@ final class SseParserTest extends TestCase
         yield 'the last event id persists' => [['id: 7', 'data: a', '', 'data: b', ''], [['message', 'a', '7'], ['message', 'b', '7']]];
         yield 'an empty id resets it' => [['id: 7', 'data: a', '', 'id', 'data: b', ''], [['message', 'a', '7'], ['message', 'b', '']]];
         yield 'an id with NUL is ignored' => [['id: 7', 'data: a', '', "id: 8\0", 'data: b', ''], [['message', 'a', '7'], ['message', 'b', '7']]];
+        yield 'a NUL id cannot establish an id and zero is valid' => [["id: bad\0", 'data: a', '', 'id: 0', 'data: b', ''], [['message', 'a', null], ['message', 'b', '0']]];
         yield 'no space after the colon' => [['data:compact', 'event:tick', ''], [['tick', 'compact', null]]];
         yield 'only one space is dropped' => [['data:  two spaces', ''], [['message', ' two spaces', null]]];
         yield 'a colon in the value' => [['data: a:b:c', ''], [['message', 'a:b:c', null]]];
