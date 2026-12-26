@@ -18,6 +18,10 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Adopt the signed, admitted DevKit 1.14.0 and its first-party E-099
+  cognitive complexity checks without weakening the existing thresholds.
+  Remove the abandoned cognitive complexity tool from the engineering lock.
+
 - Development CI verifies the signed and admitted DevKit 1.13.0 PHAR and
   build attestation, using a step-local read-only credential only for tag
   metadata. Existing conformance declarations, dependency locks, mandatory
