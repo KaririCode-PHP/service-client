@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 # Install the exact admitted PHAR, including its signed tag and build provenance.
+# The job token is stage-local. Never expand it under shell tracing.
+set +x
 set -euo pipefail
+: "${KCODE_GITHUB_API_TOKEN:?the workflow must provide its read-only GitHub token}"
+api_token="$KCODE_GITHUB_API_TOKEN"
+unset KCODE_GITHUB_API_TOKEN
+export -n api_token
+[[ "$api_token" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "Invalid tag-metadata token format" >&2; exit 1; }
 
 : "${GH_CLI_VERSION:?pin the GitHub CLI verifier version}"
 : "${GH_CLI_SHA256:?pin the GitHub CLI archive digest}"
@@ -44,12 +51,30 @@ fetch "https://github.com/cli/cli/releases/download/v${GH_CLI_VERSION}/$cli.tar.
 verifier="$directory/$cli/bin/gh"
 "$verifier" --version | grep -F "gh version $GH_CLI_VERSION " >/dev/null
 
-api="https://api.github.com/repos/$repository"
-fetch "$api/git/ref/tags/$tag" "$directory/tag-ref.json"
+# Public tag metadata may exhaust the anonymous REST quota. Use only the
+# existing workflow token on these two fixed HTTPS endpoints; no redirects,
+# ambient curl config, credential forwarding, unauthenticated fallback, or
+# token in argv. A denied or incomplete response still blocks admission.
+fetch_tag_metadata() {
+    local endpoint status
+    case "$1" in
+        ref) endpoint="https://api.github.com/repos/$repository/git/ref/tags/$tag" ;;
+        tag) endpoint="https://api.github.com/repos/$repository/git/tags/$KCODE_TAG_OBJECT" ;;
+        *) return 1 ;;
+    esac
+    status="$(printf 'Authorization: Bearer %s\n' "$api_token" |
+        curl --disable --proto '=https' --retry 3 --retry-max-time 60 \
+            --connect-timeout 10 --max-time 30 --fail --silent --show-error \
+            --header @- --output "$2" --write-out '%{http_code}' "$endpoint")"
+    [[ "$status" == 200 ]]
+}
+
+fetch_tag_metadata ref "$directory/tag-ref.json"
 jq -e --arg sha "$KCODE_TAG_OBJECT" --arg ref "refs/tags/$tag" \
     '.ref == $ref and .object.type == "tag" and .object.sha == $sha' \
     "$directory/tag-ref.json" >/dev/null
-fetch "$api/git/tags/$KCODE_TAG_OBJECT" "$directory/tag.json"
+fetch_tag_metadata tag "$directory/tag.json"
+unset api_token
 jq -e --arg sha "$KCODE_SOURCE_COMMIT" \
     '.object.type == "commit" and .object.sha == $sha and .verification.verified == true and .verification.reason == "valid"' \
     "$directory/tag.json" >/dev/null
