@@ -18,6 +18,12 @@ final class FakeCircuitBreaker implements ManualCircuitBreaker
 
     public private(set) int $successes = 0;
 
+    /** @var list<CallPermit> */
+    public private(set) array $acquiredPermits = [];
+
+    /** @var list<CallPermit> */
+    public private(set) array $settledPermits = [];
+
     public function __construct(private readonly ?\Throwable $rejection = null) {}
 
     #[\Override]
@@ -59,21 +65,29 @@ final class FakeCircuitBreaker implements ManualCircuitBreaker
             throw $this->rejection;
         }
 
-        return new class implements CallPermit {};
+        $permit = new class implements CallPermit {};
+        $this->acquiredPermits[] = $permit;
+
+        return $permit;
     }
 
     #[\Override]
     public function recordSuccess(CallPermit $permit): void
     {
+        $this->settledPermits[] = $permit;
         ++$this->successes;
     }
 
     #[\Override]
     public function recordFailure(CallPermit $permit, \Throwable $error): void
     {
+        $this->settledPermits[] = $permit;
         $this->failures[] = $error;
     }
 
     #[\Override]
-    public function releasePermit(CallPermit $permit): void {}
+    public function releasePermit(CallPermit $permit): void
+    {
+        $this->settledPermits[] = $permit;
+    }
 }

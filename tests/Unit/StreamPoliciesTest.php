@@ -51,6 +51,10 @@ final class StreamPoliciesTest extends TestCase
         $request = ServiceRequest::sse('fixture', '/events');
         $events = $pipeline->executeStream($request, self::events(...));
         self::assertSame([], $limiter->attempts);
+        self::assertSame([], $breaker->acquiredPermits);
+        $events->rewind();
+        self::assertCount(1, $breaker->acquiredPermits);
+        self::assertSame([], $breaker->settledPermits);
         $responses = iterator_to_array($events);
         self::assertSame([3, 4], array_keys($responses));
         self::assertSame('completed', $this->log[0]['outcome']);
@@ -58,11 +62,21 @@ final class StreamPoliciesTest extends TestCase
         self::assertSame(self::TRACE, $responses[4]->metadata['trace_id']);
         self::assertSame(['service-client:fixture' => 1], $limiter->attempts);
         self::assertSame(1, $breaker->successes);
+        self::assertSame([], $breaker->failures);
+        self::assertOnePermitSettled($breaker);
         $denied = iterator_to_array($pipeline->executeStream($request, self::events(...)));
         self::assertCount(1, $denied);
         self::assertSame(429, $denied[0]->statusCode);
         self::assertSame('7', $denied[0]->headers['Retry-After']);
         self::assertSame(1, $breaker->successes);
+        self::assertSame([], $breaker->failures);
+        self::assertOnePermitSettled($breaker);
+    }
+
+    private static function assertOnePermitSettled(FakeCircuitBreaker $breaker): void
+    {
+        self::assertCount(1, $breaker->acquiredPermits);
+        self::assertSame($breaker->acquiredPermits, $breaker->settledPermits);
     }
 
     /** @return \Generator<int, ServiceResponse> */
@@ -88,8 +102,12 @@ final class StreamPoliciesTest extends TestCase
         });
         $events->rewind();
         self::assertSame(0, $breaker->successes);
+        self::assertCount(1, $breaker->acquiredPermits);
+        self::assertSame([], $breaker->settledPermits);
         unset($events);
         self::assertCount(1, $breaker->failures);
+        self::assertSame(0, $breaker->successes);
+        self::assertOnePermitSettled($breaker);
         $error = $breaker->failures[0];
         self::assertInstanceOf(TransportException::class, $error);
         self::assertSame(ScCode::ChannelClosed, $error->errorCode);
@@ -125,6 +143,7 @@ final class StreamPoliciesTest extends TestCase
 
         self::assertSame([$failure], $breaker->failures);
         self::assertSame(0, $breaker->successes);
+        self::assertOnePermitSettled($breaker);
     }
 
     #[Test]
