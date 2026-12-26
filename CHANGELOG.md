@@ -16,6 +16,13 @@ follows [Semantic Versioning](https://semver.org/).
   raw-response byte ceiling and shared unary HTTP body encoding. This is not
   a released API or a provider-level deadline/cancellation guarantee.
 
+### Changed
+
+- Development CI now verifies the signed and admitted DevKit 1.13.0
+  PHAR and its build attestation. Existing component conformance
+  declarations, dependency locks, mandatory gates and performance
+  baseline remain unchanged.
+
 ### Fixed
 
 - Refuse look-alike or ambiguous event-stream response media types. Refuse an
