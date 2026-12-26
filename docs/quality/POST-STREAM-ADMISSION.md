@@ -29,6 +29,10 @@ runner’s ambient CLI, and makes no separate claim of CLI artifact attestation.
 The existing `devkit.lock` and component dependency lock stay unchanged.
 The [DevKit release provenance documentation](https://github.com/KaririCode-PHP/devkit/blob/bc3bd674e5ec4aa685ead489cbe4174bf8d12015/docs/RELEASES.md)
 describes the verification mechanism.
+The bootstrap uses a step-local read-only GitHub token solely for the two
+fixed HTTPS tag metadata queries. It rejects redirects, never forwards the token
+to artifact downloads or attestation verification, and runs an offline boundary
+test before installation. No unauthenticated fallback weakens provenance.
 
 Development CI exercises the locked PHP 8.4 quality and mutation campaign,
 documentation verification/lint/references/examples, the declared

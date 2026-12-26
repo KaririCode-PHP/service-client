@@ -18,14 +18,14 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Development CI verifies the signed and admitted DevKit 1.13.0 PHAR and
+  build attestation, using a step-local read-only credential only for tag
+  metadata. Existing conformance declarations, dependency locks, mandatory
+  gates and performance baseline remain unchanged.
+
 - Recalibrate the call instruction baseline solely on the signed v5.1.1
   reference source for PHP 8.4.29, with its original workload, modes, locks
   and 1% tolerance ([reference evidence](docs/quality/CALL-LANE-RECALIBRATION.md)).
-
-- Development CI now verifies the signed and admitted DevKit 1.13.0
-  PHAR and its build attestation. Existing component conformance
-  declarations, dependency locks and mandatory gates remain unchanged.
-  The performance baseline refresh above is a separate reviewed change.
 
 ### Fixed
 
