@@ -13,8 +13,18 @@ use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 
 /**
  * Holds a single permit until the upstream generator ends.
- * Register immediately around a transport that throws on opening failure.
+ *
+ * Preconditions: register directly around a transport that throws on opening failure.
+ * Use one breaker per dependency.
+ *
+ * Thread-safety: permits belong to each generator. The breaker owns shared state.
+ *
+ * Side effects: acquires and settles one permit for each admitted stream.
  * Consumer abandonment reports ChannelClosed for breaker classification.
+ *
+ * Example: $factory->addGlobalStreamInterceptor(new StreamCircuitBreakerBridge($breaker));
+ *
+ * References: ADR-001 and the ManualCircuitBreaker contract.
  *
  * @api
  */

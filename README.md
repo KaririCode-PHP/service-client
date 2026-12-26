@@ -319,10 +319,18 @@ The unary pipeline stays separate. Use a dedicated client per trusted
 credential audience and breaker scope.
 
 ```php
-// $factory is a configured ServiceClientFactory. The host provides
-// the logger, Contract RateLimiter, token source and ManualCircuitBreaker.
-$client = $factory
-    ->addGlobalStreamInterceptor(new \KaririCode\ServiceClient\Core\Interceptor\LoggingInterceptor($logger->info(...)))
+use KaririCode\ServiceClient\Core\ServiceClientFactory;
+
+// The application supplies these dependencies at its composition root.
+$configure = static fn(
+    ServiceClientFactory $factory,
+    Closure $log,
+    \KaririCode\Contract\Resilience\RateLimiter $limiter,
+    \KaririCode\ServiceClient\Contract\TokenSource $source,
+    string $audience,
+    \KaririCode\Contract\Resilience\ManualCircuitBreaker $breaker,
+) => $factory
+    ->addGlobalStreamInterceptor(new \KaririCode\ServiceClient\Core\Interceptor\LoggingInterceptor($log))
     ->addGlobalStreamInterceptor(new \KaririCode\ServiceClient\Integration\RateLimiterBridge($limiter))
     ->addGlobalStreamInterceptor(\KaririCode\ServiceClient\Core\Interceptor\AuthInterceptor::fromTokenSource($source, $audience))
     ->addGlobalStreamInterceptor(new \KaririCode\ServiceClient\Core\Interceptor\TimeoutInterceptor(5.0))
