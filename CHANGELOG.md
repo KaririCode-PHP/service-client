@@ -13,6 +13,12 @@ follows [Semantic Versioning](https://semver.org/).
   raw-response byte ceiling and shared unary HTTP body encoding. This is not
   a released API or a provider-level deadline/cancellation guarantee.
 
+### Changed
+
+- Recalibrate the call instruction baseline solely on the signed v5.1.1
+  reference source for PHP 8.4.29, with its original workload, modes, locks
+  and 1% tolerance ([reference evidence](docs/quality/CALL-LANE-RECALIBRATION.md)).
+
 ### Fixed
 
 - Refuse look-alike or ambiguous event-stream response media types. Refuse an
