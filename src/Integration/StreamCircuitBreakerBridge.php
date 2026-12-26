@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\ServiceClient\Integration;
 
 use KaririCode\Contract\Resilience\CallNotPermittedException;
+use KaririCode\Contract\Resilience\CallPermit;
 use KaririCode\Contract\Resilience\ManualCircuitBreaker;
 use KaririCode\ServiceClient\Contract\StreamInterceptor;
 use KaririCode\ServiceClient\Exception\CircuitOpenException;
@@ -41,24 +42,30 @@ final readonly class StreamCircuitBreakerBridge implements StreamInterceptor
             throw CircuitOpenException::circuitOpen(service: $request->service, retryAfterSeconds: $denied->retryAfterSeconds, previous: $denied);
         }
 
-        $settled = false;
+        $completed = false;
+        $error = null;
 
         try {
-            try {
-                yield from $next($request);
-            } catch (\Throwable $failure) {
-                $settled = true;
-                $this->breaker->recordFailure($permit, $failure);
+            yield from $next($request);
+            $completed = true;
+        } catch (\Throwable $failure) {
+            $error = $failure;
 
-                throw $failure;
-            }
-
-            $settled = true;
-            $this->breaker->recordSuccess($permit);
+            throw $failure;
         } finally {
-            if (!$settled) {
-                $this->breaker->recordFailure($permit, TransportException::channelClosed($request->service));
-            }
+            $this->settle(permit: $permit, service: $request->service, completed: $completed, error: $error);
         }
+    }
+
+    /** Destruction of a suspended generator enters finally without an exception. */
+    private function settle(CallPermit $permit, string $service, bool $completed, ?\Throwable $error): void
+    {
+        if ($completed) {
+            $this->breaker->recordSuccess($permit);
+
+            return;
+        }
+
+        $this->breaker->recordFailure($permit, $error ?? TransportException::channelClosed($service));
     }
 }

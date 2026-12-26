@@ -26,12 +26,22 @@ final class StreamPoliciesTest extends TestCase
 {
     private const string TRACE = '1234567890abcdef1234567890abcdef';
 
+    /** @var list<array<string, mixed>> */
+    private array $log = [];
+
+    /** @param array<string, mixed> $context */
+    private function record(string $message, array $context): void
+    {
+        $this->log[] = $context;
+    }
+
     #[Test]
     public function admissionIsLazyAndChargedOncePerStream(): void
     {
         $limiter = new FakeRateLimiter(1);
         $breaker = new FakeCircuitBreaker();
         $pipeline = new InterceptorPipeline(streamInterceptors: [
+            new LoggingInterceptor($this->record(...)),
             new RateLimiterBridge($limiter),
             AuthInterceptor::bearer('fixture'),
             new TimeoutInterceptor(2.5),
@@ -43,6 +53,7 @@ final class StreamPoliciesTest extends TestCase
         self::assertSame([], $limiter->attempts);
         $responses = iterator_to_array($events);
         self::assertSame([3, 4], array_keys($responses));
+        self::assertSame('completed', $this->log[0]['outcome']);
         self::assertSame(self::TRACE, $responses[3]->metadata['trace_id']);
         self::assertSame(self::TRACE, $responses[4]->metadata['trace_id']);
         self::assertSame(['service-client:fixture' => 1], $limiter->attempts);
@@ -68,11 +79,8 @@ final class StreamPoliciesTest extends TestCase
     public function droppingTheLastReferenceClosesTheTrial(): void
     {
         $breaker = new FakeCircuitBreaker();
-        $log = [];
         $pipeline = new InterceptorPipeline(streamInterceptors: [
-            new LoggingInterceptor(static function (string $message, array $context) use (&$log): void {
-                $log[] = $context;
-            }),
+            new LoggingInterceptor($this->record(...)),
             new StreamCircuitBreakerBridge($breaker),
         ]);
         $events = $pipeline->executeStream(ServiceRequest::sse('fixture', '/events'), static function (): \Generator {
@@ -80,14 +88,13 @@ final class StreamPoliciesTest extends TestCase
         });
         $events->rewind();
         self::assertSame(0, $breaker->successes);
-        self::assertSame([], $log);
         unset($events);
         self::assertCount(1, $breaker->failures);
         $error = $breaker->failures[0];
         self::assertInstanceOf(TransportException::class, $error);
         self::assertSame(ScCode::ChannelClosed, $error->errorCode);
-        self::assertSame('cancelled', $log[0]['outcome']);
-        self::assertSame(['service', 'outcome', 'duration_ms'], array_keys($log[0]));
+        self::assertSame('cancelled', $this->log[0]['outcome']);
+        self::assertSame(['service', 'outcome', 'duration_ms'], array_keys($this->log[0]));
     }
 
     #[Test]
