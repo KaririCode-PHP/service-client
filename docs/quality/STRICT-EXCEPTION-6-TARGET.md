@@ -79,3 +79,38 @@ Framework, CLI and Examples and their open PR heads were inventoried.
 Indexed code search returned no manifest matches; that absence is not
 proof of no nested or unindexed consumers. Further downstream migration and
 live integration tests are required before admission.
+
+## Engineering evidence before final admission
+
+The reconciled candidate `8dfbfa3392f835c4f1f7b0c0829506f6bdedfcbc`,
+tree `c05ee2f488be7c2a5a599aa545754201bc124c79`, used the verified
+DevKit 1.14.1 release. All four quality tools, 231 complexity checks (no
+breaches), algorithmic audit (62 files, zero findings), specification
+check (historical declaration warning), documentation gates, fail-closed
+suite (72 tests, 181 assertions), secret checks and SBOM completed.
+
+The instruction gate remained within the original 1% tolerance:
+86,052,419 OPcache instructions (+0.22%) and 72,889,431 JIT instructions
+(+0.02%). The recalibrated signed 5.1.1 reference was unchanged.
+
+Genuine Xdebug 3.4.5 coverage across 12 disjoint, passing DevKit test
+invocations, retaining all source files, measured 778/784 lines (99.23%)
+and 794/867 branches (91.58%) overall. The complete Core, ValueObject and
+Exception grouping measured 747/820 branches (91.10%); Core alone,
+including transport infrastructure, measured 557/624 (89.26%). The
+unfiltered combined Xdebug invocation crashed natively (exit 11); no
+coverage was assumed for that execution. Coverage requires a fresh proof
+on a successor, not reuse of these counts as an admission verdict.
+
+The identical-tree local validation revision
+`9fdbfa45afa930cb1876812d512767dc67d22a8f` generated 1,229 mutants,
+of which 1,208 were directly killed, 20 escaped, and one timed out;
+mutation code coverage was 100% and MSI 98.37%. The surviving mutations
+were in existing interceptor timing, retry, gRPC and observability
+behavior, not the strict exception code ownership changes. The timeout
+was the existing RetryInterceptor wait-return removal. This result
+does not replace exact candidate CI.
+
+Owner-approved unified G6 and independent final review remain required.
+No release or updated specification declaration follows solely from a
+green development run.

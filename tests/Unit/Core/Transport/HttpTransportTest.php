@@ -8,7 +8,10 @@ use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\Exception\RequestException;
 use KaririCode\ServiceClient\Exception\TransportException;
+use KaririCode\ServiceClient\Core\Transport\HttpStream;
 use KaririCode\ServiceClient\Core\Transport\HttpTransport;
+use KaririCode\ServiceClient\Exception\InvalidMethodException;
+use KaririCode\ServiceClient\Exception\InvalidPathException;
 use KaririCode\ServiceClient\Core\Transport\SseTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use PHPUnit\Framework\Attributes\Group;
@@ -32,6 +35,38 @@ final class HttpTransportTest extends TestCase
         } catch (RequestException $exception) {
             self::assertSame(6471, $exception->getCode());
             self::assertStringNotContainsString("\n", $exception->getMessage());
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function directHttpOpeningAlsoRefusesAnInvalidMethod(): void
+    {
+        $this->expectException(InvalidMethodException::class);
+        $this->expectExceptionCode(6471);
+        new HttpStream()->open($this->request(), "GET \r\n", null, null);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function directHttpOpeningRefusesNonStringPathMetadata(): void
+    {
+        $this->expectException(InvalidPathException::class);
+        $this->expectExceptionCode(6472);
+        new HttpStream()->open($this->request()->withMetadata(['path' => 42]), 'GET', null, null);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aStreamWithNoHttpWrapperMetadataHasNoSingletonHeader(): void
+    {
+        $stream = fopen('php://temp', 'r+');
+        self::assertIsResource($stream);
+
+        try {
+            self::assertNull(new HttpStream()->singletonHeader($stream, 'Content-Type'));
+        } finally {
+            fclose($stream);
         }
     }
 

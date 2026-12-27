@@ -13,7 +13,7 @@ use KaririCode\ServiceClient\Enum\Protocol;
  * Preconditions: construct through a named factory corresponding to the failed rule.
  * Thread-safety: immutable once built.
  * Side effects: none.
- * Example: catch this failure to inspect its stable SC code without exposing payload data.
+ * Example: throw TransportNotFoundException::transportNotFound(Protocol::Sse, 'streaming');
  * References: ADR-006, ADR-012; Specification §8.4 and §29.2.
  *
  * @api

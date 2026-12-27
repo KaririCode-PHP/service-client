@@ -60,6 +60,14 @@ final class PostEventStreamTest extends TestCase
     }
 
     #[Test]
+    public function aNullPostPayloadSendsNoBodyOrInventedContentType(): void
+    {
+        $events = iterator_to_array($this->client()->stream(ServiceRequest::ssePost('provider', '/sse-inspect', null)), false);
+        self::assertCount(1, $events);
+        self::assertSame(['method' => 'POST', 'body' => '', 'content_type' => null], $events[0]->json());
+    }
+
+    #[Test]
     #[Group('fail-closed')]
     public function disabledPostCannotSilentlyReachTheServerAsGet(): void
     {
