@@ -49,7 +49,7 @@ final readonly class HttpTransport implements Transport
         private int $maxResponseBytes = 16_777_216,
         private HttpStream $http = new HttpStream(),
     ) {
-        if (!is_finite($defaultTimeoutSeconds) || $defaultTimeoutSeconds <= 0.0 || $maxResponseBytes < 1) {
+        if (!($defaultTimeoutSeconds > 0.0 && $defaultTimeoutSeconds < INF) || $maxResponseBytes < 1) {
             throw ConfigurationException::httpLimitsNotPositive();
         }
     }

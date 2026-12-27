@@ -37,6 +37,8 @@ follows [Semantic Versioning](https://semver.org/).
 - Reject repeated event-stream Content-Type headers before combining header values,
   including malformed quoted parameters spanning two occurrences. Reject non-finite
   idle timeouts in request, service, interceptor and transport settings.
+- Avoid allocating a temporary key list for each immutable request header update.
+  Preserve case-insensitive replacement and all unaffected insertion order.
 - Identify the fault-injection controls in the `fail-closed` test group (§24.2).
 - Refuse look-alike or ambiguous event-stream response media types. Refuse an
   unsupported streaming method instead of silently turning it into GET.
@@ -44,6 +46,13 @@ follows [Semantic Versioning](https://semver.org/).
   cannot cause an allocation of the entire ceiling before a response arrives.
 - Append multiline event data without copying the accumulated prefix for each
   new data line; preserve event framing and data order.
+
+## [5.1.1] — 2026-12-20
+
+### Changed
+
+- Clarify the upstream vulnerability-reporting scope and integration support
+  boundaries in SECURITY.md (PR #13).
 
 ## [5.1.0] — 2026-12-17
 

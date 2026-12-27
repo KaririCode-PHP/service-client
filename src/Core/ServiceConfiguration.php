@@ -52,7 +52,7 @@ final readonly class ServiceConfiguration
         public array $streamInterceptors = [],
         public ?float $defaultTimeoutSeconds = null,
     ) {
-        if ($defaultTimeoutSeconds !== null && (!is_finite($defaultTimeoutSeconds) || $defaultTimeoutSeconds <= 0.0)) {
+        if ($defaultTimeoutSeconds !== null && (!($defaultTimeoutSeconds > 0.0 && $defaultTimeoutSeconds < INF))) {
             throw ConfigurationException::defaultTimeoutNotPositive('ServiceConfiguration');
         }
     }

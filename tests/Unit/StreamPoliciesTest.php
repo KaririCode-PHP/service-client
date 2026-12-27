@@ -19,6 +19,7 @@ use KaririCode\ServiceClient\Tests\Unit\Double\FakeRateLimiter;
 use KaririCode\ServiceClient\Tests\Unit\Double\Rejection;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -116,6 +117,7 @@ final class StreamPoliciesTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aLateFailureIsNotReplayedOrMaskedByLogging(): void
     {
         $breaker = new FakeCircuitBreaker();
@@ -147,6 +149,7 @@ final class StreamPoliciesTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function rejectionNeverOpensTheTransport(): void
     {
         $bridge = new StreamCircuitBreakerBridge(new FakeCircuitBreaker(new Rejection(7)));

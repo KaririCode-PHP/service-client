@@ -41,7 +41,7 @@ final readonly class TimeoutInterceptor implements Interceptor, StreamIntercepto
     /** @throws ConfigurationException When the default is not finite and positive */
     public function __construct(private float $defaultTimeoutSeconds = 30.0)
     {
-        if (!is_finite($defaultTimeoutSeconds) || $defaultTimeoutSeconds <= 0.0) {
+        if (!($defaultTimeoutSeconds > 0.0 && $defaultTimeoutSeconds < INF)) {
             throw ConfigurationException::defaultTimeoutNotPositive('TimeoutInterceptor');
         }
     }

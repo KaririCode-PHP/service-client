@@ -4,7 +4,7 @@ Status: development candidate; full release admission remains incomplete.
 This record governs what the updated CI can establish, rather than declaring
 additional security or performance conformance.
 
-## Admitted engineering toolchain
+## Admitted engineering toolchain (POST-only PR #15)
 
 The signed and admitted DevKit 1.13.0 PHAR is now the pinned
 development toolchain. Its bundled manifest is Specification 4.10.0
@@ -40,6 +40,34 @@ architecture/complexity and algorithmic gates, dependency/secret checks,
 CycloneDX SBOM, PHP 8.5 lowest-allowed dependencies and dependency review.
 It is not an admission verdict. A successful development run must not be
 treated as evidence for work it did not perform.
+
+## Stacked stream-policy candidate (PR #16)
+
+The next candidate includes the POST-only history plus explicitly selected
+stream policies. Its CI pins signed and attested DevKit 1.14.0, source
+`8ab8b17bcc5dc1743bbe0b530f7453cef08c33a6`, PHAR SHA-256
+`02abb14ae870e1a0c11c337f031057e48ac8541bba5bc97f5600d2f0f260e86b`.
+It uses the bundled Specification 4.10.1 and first-party 1.3.0 numerical
+cognitive reference. The separately verified current Specification 4.10.3
+does not change these Service Client controls; no newer package conformance
+is declared yet.
+
+Independent review reproduced two refusals that were missing: a raw repeated
+Content-Type can hide behind a quote spanning the combined header values,
+and non-finite idle timeouts can pass a simple non-positive comparison.
+Tests now exercise repeated raw singletons, including case variants, valid
+quoted commas and all non-finite inputs at request, service, interceptor and
+transport boundaries. The finite positive invariant remains an idle timeout,
+not an absolute deadline. Request header replacement visits the existing
+map directly, preserving all unrelated header order. The instruction lane,
+reference, modes and 1% tolerance remain unchanged.
+
+The owner approved a six-provider G6 scan selecting both OpenGrep rulesets,
+both Composer audits, Psalm taint and Gitleaks under the medium blocking
+policy. The isolated Composer reports remain incomplete; ordinary dependency
+audits do not replace them. Successful partial scan results or CI cannot
+admit the component. The explicit fail-closed group includes the streaming
+fault controls and is run independently of the complete test suites.
 
 ## Outstanding gates
 

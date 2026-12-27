@@ -92,6 +92,21 @@ final class ServiceRequestTest extends TestCase
     }
 
     #[Test]
+    public function replacingAllCaseVariantsPreservesUnrelatedHeaderOrder(): void
+    {
+        $original = new ServiceRequest(
+            service: 'svc',
+            method: 'GET',
+            protocol: Protocol::Http,
+            headers: ['Auth' => 'old', 'Accept' => '*/*', 'AUTH' => 'older', 'X-Trace' => 'keep'],
+        );
+        $derived = $original->withHeaders(['auth' => 'first', 'AuTh' => 'last', 'X-New' => 'new']);
+
+        self::assertSame(['Auth' => 'old', 'Accept' => '*/*', 'AUTH' => 'older', 'X-Trace' => 'keep'], $original->headers);
+        self::assertSame(['Accept' => '*/*', 'X-Trace' => 'keep', 'AuTh' => 'last', 'X-New' => 'new'], $derived->headers);
+    }
+
+    #[Test]
     public function headerIsMatchedWithoutRegardToCase(): void
     {
         $request = new ServiceRequest(service: 'svc', method: 'GET', protocol: Protocol::Http, headers: ['Idempotency-Key' => 'k1']);

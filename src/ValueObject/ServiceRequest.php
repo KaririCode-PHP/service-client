@@ -77,7 +77,7 @@ final readonly class ServiceRequest
             }
         }
 
-        if ($timeoutSeconds !== null && (!is_finite($timeoutSeconds) || $timeoutSeconds <= 0.0)) {
+        if ($timeoutSeconds !== null && (!($timeoutSeconds > 0.0 && $timeoutSeconds < INF))) {
             throw ConfigurationException::requestTimeoutNotPositive();
         }
     }
@@ -131,7 +131,8 @@ final readonly class ServiceRequest
         $merged = $this->headers;
 
         foreach ($headers as $name => $value) {
-            foreach (array_keys($merged) as $existing) {
+            // Visit the header map directly; no temporary key list is required.
+            foreach ($merged as $existing => $_) {
                 if (strcasecmp(strval($existing), strval($name)) === 0) {
                     unset($merged[$existing]);
                 }
