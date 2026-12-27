@@ -5,6 +5,12 @@ consumer migration. This candidate is not yet integrated, released or admitted. 
 candidate `1ac6b0d427e36bacb2b6273d65ed61983139def2`. The 5.2.0 draft
 is preserved. ADR-012 deferred these incompatible changes to the next major.
 Specification 4.10.3 §8.4 and §29.2 require the strict shape now.
+The current candidate uses signed and admitted DevKit 1.14.1, source
+`decce333679bd497bd8e916c769007d1a982f56b` and PHAR SHA-256
+`1a2d56325b0b4e39a29f942567ea176c87094dc2cbdd945f2d447c1bf269d62b`,
+verified against the exact CI workflow attestation. Its bundled manifest
+is Specification 4.10.3. The historical package declaration is not elevated
+by a toolchain pin alone.
 
 ## Contract impact
 

@@ -275,7 +275,7 @@ are in [docs/quality/QD-V480-COMPLIANCE.md](docs/quality/QD-V480-COMPLIANCE.md);
 
 ```bash
 composer install     # the runtime dependencies, from composer.lock
-kcode init           # KaririCode DevKit 1.14.0: the toolchain pinned in devkit.php, into .kcode/
+kcode init           # KaririCode DevKit 1.14.1: the toolchain pinned in devkit.php, into .kcode/
 composer check       # style, PHPStan, Psalm, complexity, the three suites, mutation
 composer security    # validate, audit of both locks, secret scan
 composer perf-cachegrind  # the instructions of a call through the interceptors (ADR-012)
