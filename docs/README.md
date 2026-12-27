@@ -47,5 +47,5 @@ ServiceClient ─── ServiceConfiguration or ServiceResolver ─── Servic
 | [ADR-013](adr/ADR-013-bounded-post-event-stream.md) | Bounded explicit POST event streams |
 | [QD-V4103-CANDIDATE](quality/QD-V4103-CANDIDATE.md) | 5.2.0 target evidence and pending admission |
 | [POST stream admission](quality/POST-STREAM-ADMISSION.md) | Candidate boundaries and provenance |
-| [Strict exception alternative](quality/STRICT-EXCEPTION-6-TARGET.md) | Approved major migration target; not admitted |
+| [Strict 6.0.0 release candidate](quality/STRICT-EXCEPTION-6-TARGET.md) | Approved major migration target, current candidate evidence and pending admission |
 | [QD-V433-COMPLIANCE](quality/QD-V433-COMPLIANCE.md) | Quality record against Spec V4.3.3 |

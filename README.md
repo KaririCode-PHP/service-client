@@ -69,6 +69,47 @@ composer require kariricode/service-client
 
 ## Usage
 
+With Composer's autoloader loaded, this first example uses a deterministic
+transport to make a real call through the client without requiring network
+access, credentials or any additional package.
+
+```php
+use KaririCode\ServiceClient\Contract\Transport;
+use KaririCode\ServiceClient\Core\{ServiceClientFactory, ServiceConfiguration, TransportRegistry};
+use KaririCode\ServiceClient\Enum\Protocol;
+use KaririCode\ServiceClient\ValueObject\{ServiceEndpoint, ServiceRequest, ServiceResponse};
+
+$transport = new class implements Transport {
+    public function supports(Protocol $protocol): bool
+    {
+        return $protocol === Protocol::Http;
+    }
+
+    public function send(ServiceRequest $request): ServiceResponse
+    {
+        return new ServiceResponse(200, 'available');
+    }
+};
+
+$transports = new TransportRegistry();
+$transports->registerTransport($transport);
+$client = ServiceClientFactory::create()
+    ->withTransports($transports)
+    ->configureService('catalog', new ServiceConfiguration(
+        new ServiceEndpoint('catalog.example', 443, Protocol::Http),
+    ))
+    ->build();
+
+$result = $client->call(ServiceRequest::http('catalog', 'GET', '/items'));
+assert($result->response->statusCode === 200);
+assert($result->response->body === 'available');
+assert($result->attemptCount === 1);
+```
+
+The following sketch shows the corresponding composition with real services.
+Provide the service endpoints, credentials and idempotency key in your
+application's trusted configuration.
+
 ```php
 // illustrative — calls the payments and catalog services over the network
 use KaririCode\ServiceClient\Core\{MapServiceResolver, ServiceClientFactory, ServiceConfiguration, TransportRegistry};
@@ -245,7 +286,14 @@ See the [strict exception migration](docs/quality/STRICT-EXCEPTION-6-TARGET.md).
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
+The current 6.0.0 release candidate retains the historical declarations in
+`composer.json` (`extra.kariricode`). It is reviewed against KaririCode
+Specification 4.10.3 with the signed DevKit 1.14.1; this does not elevate the
+declared conformance or establish admission. The current candidate's evidence
+and outstanding admission obligations are in the [strict 6.0.0 quality record](docs/quality/STRICT-EXCEPTION-6-TARGET.md).
+[QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md) records the historical
+5.1.0 measurement, not the current candidate. Earlier records remain in
+[docs/quality](docs/quality).
 
 | Standard | Declared in `composer.json` |
 |---|---|
@@ -259,18 +307,29 @@ The ASVS 5.0 requirements, one by one, with the tests behind them:
 
 ## Compatibility
 
-The 44 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). The 2 types tagged `@internal` are implementation: other packages do not use them, and they may change in any release. Message texts, performance and cache or serialized formats are not part of the promise.
+The 6.0.0 candidate contains 59 public types tagged `@api`,
+three implementation types tagged `@internal`, and no `@experimental` types
+(counted from the tier docblocks under `src/`). This major version removes
+the deprecated construction APIs and changes the malformed-response failure
+family; see the [migration and typed replacements](docs/quality/STRICT-EXCEPTION-6-TARGET.md).
+These are breaking changes from 5.x. Once the 6.0.0 release is admitted,
+the `@api` surface is covered by the 6.x compatibility promise: no removal
+or rename of a public type, method, property, constant or enum case, and no
+signature change that breaks a caller (KaririCode Specification §32.3).
+Internal types are not supported consumer APIs and may change in any release.
+Message texts, performance and cache or serialized formats are not part of
+the promise.
 
 ## Development
 
-The gates of KaririCode Specification 4.8.1 §29.1 run through
+The candidate gates of KaririCode Specification 4.10.3 §29.1 run through
 KaririCode Devkit (`composer check`, `composer security`): PHPStan level
 max, Psalm level 1, PER-CS 3.0, the complexity budgets, three suites
 (unit, integration against PHP's built-in web server, conformance) and
 mutation testing; CI also runs `kcode spec:check`, `kcode perf:audit` and
 `kcode docs:examples:run`; `composer perf-cachegrind` counts the
 instructions of a call where Valgrind is installed. The measured results
-are in [docs/quality/QD-V480-COMPLIANCE.md](docs/quality/QD-V480-COMPLIANCE.md);
+are in the [strict 6.0.0 quality record](docs/quality/STRICT-EXCEPTION-6-TARGET.md);
 [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run them.
 
 ```bash
