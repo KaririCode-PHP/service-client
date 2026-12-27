@@ -39,7 +39,7 @@ final class SmallInterceptorsTest extends TestCase
     public function timeoutMustBePositive(): void
     {
         $this->expectException(ConfigurationException::class);
-        $this->expectExceptionMessage('Invalid TimeoutInterceptor configuration: the default timeout must be greater than zero.');
+        $this->expectExceptionMessage('Invalid TimeoutInterceptor configuration: the default timeout must be finite and greater than zero.');
 
         new TimeoutInterceptor(0.0);
     }

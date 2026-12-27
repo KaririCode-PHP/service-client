@@ -18,7 +18,7 @@ use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
  * the resolver), the interceptors that run after the global ones, and a
  * default timeout for its requests that have none.
  *
- * Preconditions: a default timeout, when given, is greater than zero.
+ * Preconditions: a default timeout, when given, is finite and greater than zero.
  *
  * Thread-safety: immutable.
  *
@@ -44,7 +44,7 @@ final readonly class ServiceConfiguration
      * @param list<Interceptor>       $interceptors
      * @param list<StreamInterceptor> $streamInterceptors
      *
-     * @throws ConfigurationException When the default timeout is not greater than zero
+     * @throws ConfigurationException When the default timeout is not finite and positive
      */
     public function __construct(
         public ServiceEndpoint $endpoint,
@@ -52,7 +52,7 @@ final readonly class ServiceConfiguration
         public array $streamInterceptors = [],
         public ?float $defaultTimeoutSeconds = null,
     ) {
-        if ($defaultTimeoutSeconds !== null && $defaultTimeoutSeconds <= 0.0) {
+        if ($defaultTimeoutSeconds !== null && (!is_finite($defaultTimeoutSeconds) || $defaultTimeoutSeconds <= 0.0)) {
             throw ConfigurationException::defaultTimeoutNotPositive('ServiceConfiguration');
         }
     }

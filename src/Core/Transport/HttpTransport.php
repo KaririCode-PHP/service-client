@@ -43,13 +43,13 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  */
 final readonly class HttpTransport implements Transport
 {
-    /** @throws ConfigurationException When the timeout or the size limit is not positive */
+    /** @throws ConfigurationException When the timeout is not finite and positive or the size limit is not positive */
     public function __construct(
         private float $defaultTimeoutSeconds = 30.0,
         private int $maxResponseBytes = 16_777_216,
         private HttpStream $http = new HttpStream(),
     ) {
-        if ($defaultTimeoutSeconds <= 0.0 || $maxResponseBytes < 1) {
+        if (!is_finite($defaultTimeoutSeconds) || $defaultTimeoutSeconds <= 0.0 || $maxResponseBytes < 1) {
             throw ConfigurationException::httpLimitsNotPositive();
         }
     }

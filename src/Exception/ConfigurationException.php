@@ -80,7 +80,7 @@ final class ConfigurationException extends ConfigurationBase implements ServiceC
 
     public static function defaultTimeoutNotPositive(string $component): self
     {
-        $invalid = new self(ScCode::InvalidConfiguration, "Invalid {$component} configuration: the default timeout must be greater than zero.");
+        $invalid = new self(ScCode::InvalidConfiguration, "Invalid {$component} configuration: the default timeout must be finite and greater than zero.");
         $invalid->component = $component;
 
         return $invalid;
@@ -112,7 +112,7 @@ final class ConfigurationException extends ConfigurationBase implements ServiceC
 
     public static function requestTimeoutNotPositive(): self
     {
-        $invalid = new self(ScCode::InvalidConfiguration, 'Invalid ServiceRequest configuration: the timeout must be greater than zero.');
+        $invalid = new self(ScCode::InvalidConfiguration, 'Invalid ServiceRequest configuration: the timeout must be finite and greater than zero.');
         $invalid->component = 'ServiceRequest';
 
         return $invalid;
@@ -168,7 +168,7 @@ final class ConfigurationException extends ConfigurationBase implements ServiceC
 
     public static function httpLimitsNotPositive(): self
     {
-        $invalid = new self(ScCode::InvalidConfiguration, 'Invalid HttpTransport configuration: the default timeout and the response size limit must be greater than zero.');
+        $invalid = new self(ScCode::InvalidConfiguration, 'Invalid HttpTransport configuration: the default timeout must be finite and positive, and the response size limit must be positive.');
         $invalid->component = 'HttpTransport';
 
         return $invalid;

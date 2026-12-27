@@ -20,7 +20,7 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * connection (HttpTransport, SseTransport), which bounds each wait for
  * data rather than the whole call.
  *
- * Preconditions: the default is greater than zero.
+ * Preconditions: the default is finite and greater than zero.
  *
  * Thread-safety: immutable.
  *
@@ -38,10 +38,10 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  */
 final readonly class TimeoutInterceptor implements Interceptor, StreamInterceptor
 {
-    /** @throws ConfigurationException When the default is not greater than zero */
+    /** @throws ConfigurationException When the default is not finite and positive */
     public function __construct(private float $defaultTimeoutSeconds = 30.0)
     {
-        if ($defaultTimeoutSeconds <= 0.0) {
+        if (!is_finite($defaultTimeoutSeconds) || $defaultTimeoutSeconds <= 0.0) {
             throw ConfigurationException::defaultTimeoutNotPositive('TimeoutInterceptor');
         }
     }

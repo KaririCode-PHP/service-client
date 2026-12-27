@@ -128,7 +128,7 @@ final class ResolutionTest extends TestCase
         self::assertNull(new ServiceConfiguration(endpoint: $endpoint)->defaultTimeoutSeconds);
 
         $this->expectException(ConfigurationException::class);
-        $this->expectExceptionMessage('Invalid ServiceConfiguration configuration: the default timeout must be greater than zero.');
+        $this->expectExceptionMessage('Invalid ServiceConfiguration configuration: the default timeout must be finite and greater than zero.');
 
         new ServiceConfiguration(endpoint: $endpoint, defaultTimeoutSeconds: 0.0);
     }

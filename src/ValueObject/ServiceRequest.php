@@ -22,7 +22,7 @@ use KaririCode\ServiceClient\Exception\RequestException;
  * Header names must be tokens and values free of control characters
  * other than tab (RFC 9110 §5.1, §5.5), so a value taken from user input
  * cannot inject a header line (CWE-113); a timeout, when given, is
- * greater than zero.
+ * finite and greater than zero.
  *
  * Preconditions: none beyond the constructor's checks.
  *
@@ -56,7 +56,7 @@ final readonly class ServiceRequest
      * @param array<string, mixed>  $metadata
      *
      * @throws RequestException       When a header name is not a token or a value holds control characters
-     * @throws ConfigurationException When the timeout is zero or negative
+     * @throws ConfigurationException When the timeout is not finite and positive
      */
     public function __construct(
         public string $service,
@@ -77,7 +77,7 @@ final readonly class ServiceRequest
             }
         }
 
-        if ($timeoutSeconds !== null && $timeoutSeconds <= 0.0) {
+        if ($timeoutSeconds !== null && (!is_finite($timeoutSeconds) || $timeoutSeconds <= 0.0)) {
             throw ConfigurationException::requestTimeoutNotPositive();
         }
     }
