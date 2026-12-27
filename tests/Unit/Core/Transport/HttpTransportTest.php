@@ -117,6 +117,16 @@ final class HttpTransportTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
+    public function unaryByteCeilingReservesTheOverflowDetectionByte(): void
+    {
+        self::assertTrue(new HttpTransport(maxResponseBytes: PHP_INT_MAX - 1)->supports(Protocol::Http));
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionCode(6490);
+        new HttpTransport(maxResponseBytes: PHP_INT_MAX);
+    }
+
+    #[Test]
     public function eachTransportSupportsItsProtocol(): void
     {
         self::assertTrue(new HttpTransport()->supports(Protocol::Http));

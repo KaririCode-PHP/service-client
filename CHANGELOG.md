@@ -45,6 +45,8 @@ follows [Semantic Versioning](https://semver.org/).
 - Identify the fault-injection controls in the `fail-closed` test group (§24.2).
 - Refuse look-alike or ambiguous event-stream response media types. Refuse an
   unsupported streaming method instead of silently turning it into GET.
+- Reject a unary response byte ceiling that leaves no representable room
+  for its overflow detection byte.
 - Bound individual POST reads to small fragments so a large configured ceiling
   cannot cause an allocation of the entire ceiling before a response arrives.
 - Append multiline event data without copying the accumulated prefix for each

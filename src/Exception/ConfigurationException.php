@@ -168,7 +168,7 @@ final class ConfigurationException extends ConfigurationBase implements ServiceC
 
     public static function httpLimitsNotPositive(): self
     {
-        $invalid = new self(ScCode::InvalidConfiguration, 'Invalid HttpTransport configuration: the default timeout must be finite and positive, and the response size limit must be positive.');
+        $invalid = new self(ScCode::InvalidConfiguration, 'Invalid HttpTransport configuration: the default timeout must be finite and positive, and the response size limit must be positive with room for its detection byte.');
         $invalid->component = 'HttpTransport';
 
         return $invalid;
