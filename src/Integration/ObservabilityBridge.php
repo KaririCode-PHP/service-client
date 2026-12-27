@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\ServiceClient\Integration;
 
 use KaririCode\ServiceClient\Contract\Interceptor;
+use KaririCode\ServiceClient\Exception\ScCode;
+use KaririCode\ServiceClient\Exception\ServiceClientException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
@@ -16,7 +18,7 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * Reports each call to the application's tracer and metrics through two
  * callbacks, since kariricode/contract defines no tracer or metrics
  * interface: a span named `service_client.<service>.<method>` with the
- * service, method, protocol, status (or error) and duration, and the
+ * service, method, protocol, status (or a stable error token) and duration, and the
  * metrics `service_client_duration_ms` (labelled by service and status)
  * or `service_client_errors_total` (labelled by service).
  *
@@ -69,7 +71,7 @@ final readonly class ObservabilityBridge implements Interceptor
         try {
             $response = $next($request);
         } catch (\Throwable $exception) {
-            $this->span($name, ['service' => $request->service, 'error' => $exception->getMessage(), 'duration_ms' => $this->elapsed($start)]);
+            $this->span($name, ['service' => $request->service, 'error' => $this->failureCode($exception), 'duration_ms' => $this->elapsed($start)]);
             $this->metric(name: 'service_client_errors_total', value: 1.0, labels: ['service' => $request->service]);
 
             throw $exception;
@@ -102,6 +104,15 @@ final readonly class ObservabilityBridge implements Interceptor
         if ($this->metricRecorder !== null) {
             ($this->metricRecorder)($name, $value, $labels);
         }
+    }
+
+    private function failureCode(\Throwable $failure): string
+    {
+        $code = $failure->getCode();
+
+        return $failure instanceof ServiceClientException && is_int($code) && ScCode::tryFrom($code) !== null
+            ? ScCode::prefix() . '_' . $code
+            : 'external_failure';
     }
 
     private function elapsed(int $start): float

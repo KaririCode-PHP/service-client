@@ -284,6 +284,12 @@ composer sbom        # CycloneDX 1.5 to sbom.cdx.json
 
 ## Documentation
 
+Every public API type includes a runnable source example. Examples using the
+repository test doubles or the local HTTP fixture are intended to run from a
+source checkout with development autoloading enabled; applications supply their
+own dependencies at the corresponding interfaces. Run `kcode docs:examples:run`
+from the checkout to verify all examples without external services.
+
 - [SPEC-001: KaririCode\ServiceClient](docs/spec/SPEC-001-service-client.md)
 - [Architecture decision records](docs/adr)
 - [Predecessor 5.2.0 candidate quality record](docs/quality/QD-V4103-CANDIDATE.md)

@@ -186,11 +186,31 @@ final class BridgesTest extends TestCase
             self::assertSame($failure, $exception);
         }
 
-        self::assertSame($failure->getMessage(), $spans[0][1]['error']);
+        self::assertSame('SC_6411', $spans[0][1]['error']);
         self::assertSame('payments', $spans[0][1]['service']);
         self::assertIsFloat($spans[0][1]['duration_ms']);
         self::assertArrayNotHasKey('status', $spans[0][1]);
         self::assertSame(['service_client_errors_total', 1.0, ['service' => 'payments']], $metrics[0]);
+    }
+
+    #[Test]
+    public function foreignFailureDiagnosticsAreRedactedWithoutReplacingTheFailure(): void
+    {
+        $spans = [];
+        $metrics = [];
+        $failure = new \RuntimeException('Private application diagnostic', 6411);
+
+        try {
+            $this->observability($spans, $metrics)->intercept($this->request(), new RecordingTransport($failure)->send(...));
+            self::fail('the original failure must surface');
+        } catch (\RuntimeException $caught) {
+            self::assertSame($failure, $caught);
+        }
+
+        self::assertCount(1, $spans);
+        self::assertSame('external_failure', $spans[0][1]['error']);
+        self::assertStringNotContainsString($failure->getMessage(), json_encode($spans, JSON_THROW_ON_ERROR));
+        self::assertSame([['service_client_errors_total', 1.0, ['service' => 'payments']]], $metrics);
     }
 
     #[Test]
