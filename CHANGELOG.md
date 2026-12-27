@@ -46,6 +46,9 @@ verified signed tag of the admitted revision, after independent admission.
 
 ### Fixed
 
+- Accumulate response header lines by append rather than rebuilding the
+  accumulated list for every header (Specification §13.3, KC-PERF-007).
+  Retain the status-line reset and repeated-header ordering.
 - Keep optional logging diagnostics independent of execution results. The unary
   error context reports a stable code token or a generic external-failure token
   instead of exception text; the original exception is rethrown unchanged.

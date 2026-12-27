@@ -44,6 +44,7 @@ switch (true) {
 
     case $path === '/headers':
         header('X-Multi: a', false);
+        header('X-Adjacent: retained');
         header('X-Multi: b', false);
         $send(200, '');
         break;

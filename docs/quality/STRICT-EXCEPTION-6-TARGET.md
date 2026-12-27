@@ -114,3 +114,12 @@ does not replace exact candidate CI.
 Owner-approved unified G6 and independent final review remain required.
 No release or updated specification declaration follows solely from a
 green development run.
+
+The final review identified a historical KC-PERF-007 array rebuild in
+HttpStream::headerLines(): its conditional expression copied the accumulated
+list for each non-status response header. The strict successor replaces that
+copy with an append and preserves the status-line reset. A loopback regression
+checks repeated values separated by an unrelated header; the signed reference
+and original instruction-gate tolerance are unchanged. The admitted auditor
+missed this conditional form, which has been independently reproduced for
+correction at the DevKit owner.

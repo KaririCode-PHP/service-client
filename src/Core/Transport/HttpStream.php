@@ -210,7 +210,11 @@ final readonly class HttpStream
                 continue;
             }
 
-            $lines = preg_match(self::STATUS_LINE, $line) === 1 ? [$line] : [...$lines, $line];
+            if (preg_match(self::STATUS_LINE, $line) === 1) {
+                $lines = [$line];
+                continue;
+            }
+            $lines[] = $line;
         }
 
         return $lines;

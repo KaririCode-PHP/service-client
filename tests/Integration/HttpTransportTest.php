@@ -103,7 +103,9 @@ final class HttpTransportTest extends TestCase
     #[Test]
     public function repeatedHeadersAreJoined(): void
     {
-        self::assertSame('a, b', $this->send($this->request(path: '/headers'))->header('X-Multi'));
+        $response = $this->send($this->request(path: '/headers'));
+        self::assertSame('a, b', $response->header('X-Multi'));
+        self::assertSame('retained', $response->header('X-Adjacent'));
     }
 
     #[Test]
