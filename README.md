@@ -173,13 +173,13 @@ new RetryInterceptor(maxAttempts: 4, backoff: new Backoff(baseDelayMs: 100, maxD
 | `SseTransport` | Sse | Fails on a status outside 2xx or a content type other than `text/event-stream`; events carry `event_type` and `last_event_id` |
 | `WebSocketTransport` | WebSocket | Opens channels through your factory (Amp, Ratchet, Swoole) |
 
-The unreleased runtime candidate implements [ADR-013](docs/adr/ADR-013-bounded-post-event-stream.md):
+The 5.2.0 release target implements [ADR-013](docs/adr/ADR-013-bounded-post-event-stream.md):
 an explicit `ServiceRequest::ssePost()` requires a transport instantiated with
 a host-selected positive `maxPostResponseBytes`. The POST opening reuses the
 HTTP body and header policy. The byte limit covers framing and comments; the
-existing GET entry point retains its lifetime semantics. This is a development
-candidate, not a released capability, a provider-level cancellation guarantee
-or an end-to-end deadline. The stream does not automatically reopen or retry.
+existing GET entry point retains its lifetime semantics. The target is release-bound: the
+verified signed tag and admitted revision establish availability. Neither
+provider-level cancellation nor an end-to-end deadline is guaranteed. The stream does not automatically reopen or retry.
 
 
 ```php
@@ -270,7 +270,7 @@ are in [docs/quality/QD-V480-COMPLIANCE.md](docs/quality/QD-V480-COMPLIANCE.md);
 
 ```bash
 composer install     # the runtime dependencies, from composer.lock
-kcode init           # KaririCode Devkit 1.9.0: the toolchain pinned in devkit.php, into .kcode/
+kcode init           # KaririCode DevKit 1.14.0: the toolchain pinned in devkit.php, into .kcode/
 composer check       # style, PHPStan, Psalm, complexity, the three suites, mutation
 composer security    # validate, audit of both locks, secret scan
 composer perf-cachegrind  # the instructions of a call through the interceptors (ADR-012)
@@ -279,8 +279,10 @@ composer sbom        # CycloneDX 1.5 to sbom.cdx.json
 
 ## Documentation
 
-- [SPEC-001: KaririCode\ServiceClient 4.0](docs/spec/SPEC-001-service-client.md)
-- [Architecture decision records](docs/adr) (12)
+- [SPEC-001: KaririCode\ServiceClient](docs/spec/SPEC-001-service-client.md)
+- [Architecture decision records](docs/adr)
+- [5.2.0 candidate quality record](docs/quality/QD-V4103-CANDIDATE.md)
+- [POST stream admission boundaries](docs/quality/POST-STREAM-ADMISSION.md)
 - [QD-V480-COMPLIANCE: kariricode/service-client](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/service-client](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433-COMPLIANCE: kariricode/service-client 4.0.1](docs/quality/QD-V433-COMPLIANCE.md)

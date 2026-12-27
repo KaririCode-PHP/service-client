@@ -1,12 +1,12 @@
 # POST event-stream development admission boundaries
 
-Status: development candidate; full release admission remains incomplete.
+Status: 5.2.0 release target; this record does not establish release admission.
 This record governs what the updated CI can establish, rather than declaring
 additional security or performance conformance.
 
 ## Admitted engineering toolchain (POST-only PR #15)
 
-The signed and admitted DevKit 1.13.0 PHAR is now the pinned
+The signed and admitted DevKit 1.13.0 PHAR was the pinned
 development toolchain. Its bundled manifest is Specification 4.10.0
 (revision `2e04f0f1a913da6c5cb54253953eaa80fae3eb3e`). This update
 does not establish conformance to that version: Service Client retains
@@ -64,8 +64,10 @@ reference, modes and 1% tolerance remain unchanged.
 
 The owner approved a six-provider G6 scan selecting both OpenGrep rulesets,
 both Composer audits, Psalm taint and Gitleaks under the medium blocking
-policy. The isolated Composer reports remain incomplete; ordinary dependency
-audits do not replace them. Successful partial scan results or CI cannot
+policy. The local isolated Composer reports remain incomplete due to DNS; ordinary
+dependency audits do not replace them. The hosted scan of predecessor
+1c570f667c208e0c7da7f634c4bf735c4bbd7627 passed all six providers;
+that evidence does not transfer to a successor. Successful partial scan results or CI cannot
 admit the component. The explicit fail-closed group includes the streaming
 fault controls and is run independently of the complete test suites.
 
@@ -74,9 +76,9 @@ fault controls and is run independently of the complete test suites.
 | Gate | Status | Evidence still required |
 | --- | --- | --- |
 | Measured performance, Specification §13.4 | Recalibrated reference; exact candidate gate required | The maintainer-authorized [reference recalibration](CALL-LANE-RECALIBRATION.md) records the signed v5.1.1 source on PHP 8.4.29 without changing the workload, OPcache/JIT modes or 1% tolerance. Only the candidate-bound `kcode perf:cachegrind` result may establish this gate. No performance or release admission follows from refreshing the reference alone. |
-| Full security G6, §§24.1–24.5 | BLOCKED on owner-controlled input | Composer dependency checks and secret scanning are narrower than G6. The owner must provide the authenticated provider configuration and policy, their independent digests, and the evidence-bound candidate controls for `kcode security:scan`. No candidate code or agent-created configuration may decide which mandatory security findings block it. Verify the applicable ASVS threat/evidence map and fail-closed tests independently. |
+| Full security G6, §§24.1–24.5 | BLOCKED pending exact hosted evidence | The owner has approved the authenticated configuration and policy digests. Local isolated Composer audits remain DNS-blocked; the predecessor was verified on the hosted runner. No ordinary audit or predecessor result substitutes for the final candidate scan. Verify the applicable ASVS threat/evidence map and fail-closed tests independently. |
 | New provider-level execution semantics | NOT_RUN | ADR-013 deliberately excludes absolute deadlines, independent cancellation, provider terminal validation, usage/accounting reconciliation and authorization. No live provider invocation or release capability is claimed. |
-| Newer normative manifest | NOT_RUN (full conformance) | The component declares Specification 4.8.1; the admitted DevKit 1.13.0 checks its bundled 4.10.0 manifest. Record declaration drift separately from the checks executed. The new manifest adds a documentation portal profile and component ASVS minima, without changing the existing quality or performance budgets. Service Client is a library, not a documentation portal, and its existing ASVS level 2 is unchanged. No new Specification, ARFA or ASVS conformance claim is made by the toolchain pin change. |
+| Newer normative manifest | NOT_RUN (full conformance) | The component declares Specification 4.8.1; the admitted DevKit 1.14.0 checks its bundled 4.10.1 manifest, while Specification 4.10.3 is the current review authority. Record declaration drift separately from the checks executed. The new manifest adds a documentation portal profile and component ASVS minima, without changing the existing quality or performance budgets. Service Client is a library, not a documentation portal, and its existing ASVS level 2 is unchanged. No new Specification, ARFA or ASVS conformance claim is made by the toolchain pin change. |
 
 ## Execution boundary
 

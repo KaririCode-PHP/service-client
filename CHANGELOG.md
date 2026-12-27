@@ -6,15 +6,20 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [5.2.0] — 2026-12-27 (release target)
+
+This entry identifies the target version. Admission and availability require the
+verified signed v5.2.0 tag of the admitted revision.
+
 ### Added
 
 - Opt in to stream authentication, tracing, idle timeouts, lifecycle logging,
   rate admission and manual circuit breaker permits without automatic replay.
 
-- The development candidate implements ADR-013: explicitly enabled POST
+- Implement ADR-013: explicitly enabled POST
   event-stream opening through the existing HTTP transport, with a host-selected
-  raw-response byte ceiling and shared unary HTTP body encoding. This is not
-  a released API or a provider-level deadline/cancellation guarantee.
+  raw-response byte ceiling and shared unary HTTP body encoding. This does not provide
+  a provider-level deadline or independent cancellation guarantee.
 
 ### Changed
 
@@ -22,10 +27,10 @@ follows [Semantic Versioning](https://semver.org/).
   cognitive complexity checks without weakening the existing thresholds.
   Remove the abandoned cognitive complexity tool from the engineering lock.
 
-- Development CI verifies the signed and admitted DevKit 1.13.0 PHAR and
+- Development CI verifies the signed and admitted DevKit 1.14.0 PHAR and
   build attestation, using a step-local read-only credential only for tag
   metadata. Existing conformance declarations, dependency locks, mandatory
-  gates and performance baseline remain unchanged.
+  gates and the performance tolerance remain unchanged.
 
 - Recalibrate the call instruction baseline solely on the signed v5.1.1
   reference source for PHP 8.4.29, with its original workload, modes, locks
@@ -299,5 +304,9 @@ The first version: a service client with three call patterns, eight
 contracts, five transports, seven interceptors, four bridges and a map
 resolver.
 
-[Unreleased]: https://github.com/KaririCode-PHP/service-client/compare/v4.0.1...HEAD
+[Unreleased]: https://github.com/KaririCode-PHP/service-client/compare/v5.2.0...HEAD
+[5.2.0]: https://github.com/KaririCode-PHP/service-client/compare/v5.1.1...v5.2.0
+[5.1.1]: https://github.com/KaririCode-PHP/service-client/releases/tag/v5.1.1
+[5.1.0]: https://github.com/KaririCode-PHP/service-client/releases/tag/v5.1.0
+[5.0.0]: https://github.com/KaririCode-PHP/service-client/releases/tag/v5.0.0
 [4.0.1]: https://github.com/KaririCode-PHP/service-client/releases/tag/v4.0.1

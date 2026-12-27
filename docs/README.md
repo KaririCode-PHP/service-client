@@ -44,4 +44,7 @@ ServiceClient ─── ServiceConfiguration or ServiceResolver ─── Servic
 | [SPEC-001](spec/SPEC-001-service-client.md) | Component specification |
 | [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results of 5.1.0 against Specification 4.8.1 |
 | [QD-V460-COMPLIANCE](quality/QD-V460-COMPLIANCE.md) | Measured gate results of 5.0.0 against Specification 4.6 |
+| [ADR-013](adr/ADR-013-bounded-post-event-stream.md) | Bounded explicit POST event streams |
+| [QD-V4103-CANDIDATE](quality/QD-V4103-CANDIDATE.md) | 5.2.0 target evidence and pending admission |
+| [POST stream admission](quality/POST-STREAM-ADMISSION.md) | Candidate boundaries and provenance |
 | [QD-V433-COMPLIANCE](quality/QD-V433-COMPLIANCE.md) | Quality record against Spec V4.3.3 |
