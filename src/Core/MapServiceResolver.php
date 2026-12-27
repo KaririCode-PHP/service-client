@@ -26,8 +26,16 @@ use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
  *
  * Example:
  *
- *     $resolver = new MapServiceResolver();
- *     $resolver->register('payments', new ServiceEndpoint(host: 'payments.internal', port: 443, protocol: Protocol::Http));
+ * ```php
+ * use KaririCode\ServiceClient\Core\MapServiceResolver;
+ * use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
+ * use KaririCode\ServiceClient\Enum\Protocol;
+ *
+ * $resolver = new MapServiceResolver();
+ * $resolver->register('catalog', new ServiceEndpoint('catalog.example', 443, Protocol::Http));
+ * assert($resolver->has('catalog'));
+ * assert($resolver->resolve('catalog')->baseUri() === 'https://catalog.example');
+ * ```
  *
  * References: ADR-001; Richardson, Microservices Patterns, ch. 3.
  *

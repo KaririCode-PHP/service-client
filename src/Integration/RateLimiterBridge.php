@@ -29,7 +29,19 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $pipeline = new InterceptorPipeline()->addInterceptor(new RateLimiterBridge($limiter));
+ * ```php
+ * use KaririCode\ServiceClient\Integration\RateLimiterBridge;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\FakeRateLimiter;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $policy = new RateLimiterBridge(new FakeRateLimiter(1));
+ * $transport = RecordingTransport::answering(200, 'available');
+ * $request = ServiceRequest::http('catalog', 'GET', '/items');
+ * assert($policy->intercept($request, $transport->send(...))->statusCode === 200);
+ * assert($policy->intercept($request, $transport->send(...))->statusCode === 429);
+ * assert(count($transport->requests) === 1);
+ * ```
  *
  * References: ADR-007; kariricode/contract Resilience\RateLimiter; RFC
  * 6585 §4 (429); RFC 9110 §10.2.3 (Retry-After).

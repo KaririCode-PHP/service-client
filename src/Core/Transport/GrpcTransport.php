@@ -35,8 +35,15 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $grpc = new GrpcTransport(static fn(string $target, string $method, mixed $message, array $metadata): array
- *         => $stubs->for($target)->unary($method, $message, $metadata)->wait());
+ * ```php
+ * use KaririCode\ServiceClient\Core\Transport\GrpcTransport;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $transport = new GrpcTransport(static fn(string $target, string $method, mixed $message, array $headers): array => [$message, (object) ["code" => 0, "details" => ""]]);
+ * $request = ServiceRequest::rpc('catalog', 'Read', 'hello')->withMetadata(['_host' => 'catalog.example', '_port' => 443]);
+ * $response = $transport->send($request);
+ * assert($response->body === 'hello' && $response->statusCode === 200);
+ * ```
  *
  * References: ADR-002; gRPC "Status codes"; google.rpc.Code (HTTP
  * mapping).

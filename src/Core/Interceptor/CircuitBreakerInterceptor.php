@@ -38,7 +38,25 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $breaker = new CircuitBreakerInterceptor(failureThreshold: 5, openDurationSeconds: 30.0);
+ * ```php
+ * use KaririCode\ServiceClient\Core\Interceptor\CircuitBreakerInterceptor;
+ * use KaririCode\ServiceClient\Exception\CircuitOpenException;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\FakeClock;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $clock = new FakeClock();
+ * $policy = new CircuitBreakerInterceptor(failureThreshold: 1, openDurationSeconds: 5.0, clock: $clock->reader());
+ * $transport = RecordingTransport::answering(503);
+ * $request = ServiceRequest::http('catalog', 'GET', '/items');
+ * assert($policy->intercept($request, $transport->send(...))->statusCode === 503);
+ * try {
+ *     $policy->intercept($request, $transport->send(...));
+ *     throw new LogicException('Circuit should be open');
+ * } catch (CircuitOpenException $refusal) {
+ *     assert($refusal->retryAfterSeconds === 5 && count($transport->requests) === 1);
+ * }
+ * ```
  *
  * References: ADR-007; Nygard, Release It! (2nd ed.), ch. 5 "Circuit
  * Breaker"; Fowler, "CircuitBreaker" (2014).

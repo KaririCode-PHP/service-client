@@ -36,7 +36,21 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $transports->registerTransport(new HttpTransport(defaultTimeoutSeconds: 5.0, maxResponseBytes: 1_048_576));
+ * ```php
+ * use KaririCode\ServiceClient\Core\Transport\HttpTransport;
+ * use KaririCode\ServiceClient\Tests\Integration\LocalServer;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $server = LocalServer::start();
+ * try {
+ *     $request = ServiceRequest::http('catalog', 'GET', '/echo')
+ *         ->withMetadata(['_endpoint' => 'http://127.0.0.1:' . $server->port]);
+ *     $response = (new HttpTransport())->send($request);
+ *     assert($response->statusCode === 200 && $response->json()['method'] === 'GET');
+ * } finally {
+ *     $server->stop();
+ * }
+ * ```
  *
  * References: ADR-002, ADR-008; RFC 9110; RFC 9112 (HTTP/1.1); PHP
  * manual, "HTTP context options".

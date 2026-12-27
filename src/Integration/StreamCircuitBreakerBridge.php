@@ -23,7 +23,23 @@ use KaririCode\ServiceClient\ValueObject\ServiceRequest;
  * Side effects: acquires and settles one permit for each admitted stream.
  * Consumer abandonment reports ChannelClosed for breaker classification.
  *
- * Example: $factory->addGlobalStreamInterceptor(new StreamCircuitBreakerBridge($breaker));
+ * Example:
+ *
+ * ```php
+ * use KaririCode\ServiceClient\Integration\StreamCircuitBreakerBridge;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\FakeCircuitBreaker;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ * use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+ *
+ * $breaker = new FakeCircuitBreaker();
+ * $policy = new StreamCircuitBreakerBridge($breaker);
+ * $events = $policy->interceptStream(ServiceRequest::sse('catalog', '/events'), static function (): Generator {
+ *     yield new ServiceResponse(200, 'available');
+ * });
+ * assert(iterator_to_array($events)[0]->body === 'available');
+ * assert(count($breaker->acquiredPermits) === 1 && $breaker->settledPermits === $breaker->acquiredPermits);
+ * assert($breaker->successes === 1);
+ * ```
  *
  * References: ADR-001 and the ManualCircuitBreaker contract.
  *

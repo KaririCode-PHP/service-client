@@ -12,7 +12,16 @@ use KaririCode\Exception\RuntimeException as RuntimeBase;
  * Preconditions: construct through a named factory corresponding to the failed rule.
  * Thread-safety: immutable once built.
  * Side effects: none.
- * Example: throw ResponseTooLargeException::responseTooLarge('payments', 1024);
+ * Example:
+ *
+ * ```php
+ * use KaririCode\ServiceClient\Exception\ResponseTooLargeException;
+ *
+ * $failure = ResponseTooLargeException::responseTooLarge('payments', 1024);
+ * assert($failure->getCode() === 6422);
+ * assert($failure->limit === 1024);
+ * ```
+ *
  * References: ADR-006, ADR-012; Specification §8.4 and §29.2.
  *
  * @api

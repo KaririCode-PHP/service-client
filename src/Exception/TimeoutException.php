@@ -12,7 +12,16 @@ use KaririCode\Exception\RuntimeException as RuntimeBase;
  * Preconditions: construct through a named factory corresponding to the failed rule.
  * Thread-safety: immutable once built.
  * Side effects: none.
- * Example: throw TimeoutException::timeout('payments', 2.5);
+ * Example:
+ *
+ * ```php
+ * use KaririCode\ServiceClient\Exception\TimeoutException;
+ *
+ * $failure = TimeoutException::timeout('payments', 2.5);
+ * assert($failure->getCode() === 6411);
+ * assert($failure->seconds === 2.5);
+ * ```
+ *
  * References: ADR-006, ADR-012; Specification §8.4 and §29.2.
  *
  * @api

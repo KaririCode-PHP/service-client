@@ -28,7 +28,14 @@ use KaririCode\ServiceClient\Exception\ConfigurationException;
  *
  * Example:
  *
- *     $retry = new RetryInterceptor(maxAttempts: 4, backoff: new Backoff(baseDelayMs: 100, maxDelayMs: 2_000));
+ * ```php
+ * use KaririCode\ServiceClient\ValueObject\Backoff;
+ *
+ * $backoff = new Backoff(baseDelayMs: 100, multiplier: 2.0, maxDelayMs: 500, jitter: 0.0);
+ * assert($backoff->delayMilliseconds(1) === 100);
+ * assert($backoff->delayMilliseconds(2) === 200);
+ * assert($backoff->delayMilliseconds(4) === 500);
+ * ```
  *
  * References: ADR-009; Brooker, "Exponential Backoff And Jitter", AWS
  * Architecture Blog (2015).

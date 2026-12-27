@@ -29,9 +29,24 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     foreach ($registry->streamingTransport(Protocol::Sse)->stream($request) as $event) {
- *         $handler->handle($event->body);
- *     }
+ * ```php
+ * use KaririCode\ServiceClient\Contract\StreamingTransport;
+ * use KaririCode\ServiceClient\Core\Transport\SseTransport;
+ * use KaririCode\ServiceClient\Tests\Integration\LocalServer;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $server = LocalServer::start();
+ * try {
+ *     $transport = new SseTransport(maxPostResponseBytes: 128);
+ *     assert($transport instanceof StreamingTransport);
+ *     $request = ServiceRequest::ssePost('catalog', '/sse-byte-boundary', [])
+ *         ->withMetadata(['_endpoint' => 'http://127.0.0.1:' . $server->port]);
+ *     $events = iterator_to_array($transport->stream($request));
+ *     assert(count($events) === 1 && $events[0]->body === 'x');
+ * } finally {
+ *     $server->stop();
+ * }
+ * ```
  *
  * References: ADR-001, ADR-008; WHATWG HTML §9.2 (server-sent events).
  *

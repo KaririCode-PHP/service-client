@@ -39,7 +39,16 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $config = new ServiceConfiguration(endpoint: $ledger, interceptors: [AuthInterceptor::fromTokenSource($tokens, 'ledger')]);
+ * ```php
+ * use KaririCode\ServiceClient\Core\Interceptor\AuthInterceptor;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $policy = AuthInterceptor::custom(static fn(ServiceRequest $request): array => ['X-Audience' => 'catalog']);
+ * $transport = RecordingTransport::answering(200, 'available');
+ * $policy->intercept(ServiceRequest::http('catalog', 'GET', '/items'), $transport->send(...));
+ * assert($transport->last()->header('X-Audience') === 'catalog');
+ * ```
  *
  * References: ADR-007; RFC 6750 (bearer tokens); RFC 7617 (Basic); RFC
  * 9110 §11 (authentication). OWASP ASVS 5.0 V13.

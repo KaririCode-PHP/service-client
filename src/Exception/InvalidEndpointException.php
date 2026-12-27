@@ -12,7 +12,16 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  * Preconditions: construct through a named factory corresponding to the failed rule.
  * Thread-safety: immutable once built.
  * Side effects: none.
- * Example: throw InvalidEndpointException::endpointPortOutOfRange();
+ * Example:
+ *
+ * ```php
+ * use KaririCode\ServiceClient\Exception\InvalidEndpointException;
+ *
+ * $failure = InvalidEndpointException::endpointPortOutOfRange();
+ * assert($failure->getCode() === 6491);
+ * assert(str_contains($failure->getMessage(), '1-65535'));
+ * ```
+ *
  * References: ADR-006, ADR-012; Specification §8.4 and §29.2.
  *
  * @api

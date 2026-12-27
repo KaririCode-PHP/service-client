@@ -35,11 +35,16 @@ use KaririCode\Exception\ErrorCode;
  *
  * Example:
  *
- *     try {
- *         $result = $client->call($request);
- *     } catch (ServiceClientException $e) {
- *         $logger->error('Service client failure', ['code' => $e->getCode()]);
- *     }
+ * ```php
+ * use KaririCode\ServiceClient\Exception\ServiceClientException;
+ * use KaririCode\ServiceClient\Exception\ResponseException;
+ *
+ * try {
+ *     throw ResponseException::bodyNotJson();
+ * } catch (ServiceClientException $failure) {
+ *     assert($failure->getCode() === 6430);
+ * }
+ * ```
  *
  * References: ADR-006; Spec V4.3.3 §8.4. ARFA 1.3 P5: one catch point,
  * coded failures.

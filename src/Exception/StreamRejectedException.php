@@ -12,7 +12,16 @@ use KaririCode\Exception\RuntimeException as RuntimeBase;
  * Preconditions: construct through a named factory corresponding to the failed rule.
  * Thread-safety: immutable once built.
  * Side effects: none.
- * Example: throw StreamRejectedException::streamRejected('payments', 503);
+ * Example:
+ *
+ * ```php
+ * use KaririCode\ServiceClient\Exception\StreamRejectedException;
+ *
+ * $failure = StreamRejectedException::streamRejected('payments', 503);
+ * assert($failure->getCode() === 6421);
+ * assert($failure->status === 503);
+ * ```
+ *
  * References: ADR-006, ADR-012; Specification §8.4 and §29.2.
  *
  * @api

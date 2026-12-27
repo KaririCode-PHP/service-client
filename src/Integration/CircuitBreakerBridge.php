@@ -36,7 +36,18 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $config = new ServiceConfiguration(endpoint: $payments, interceptors: [new CircuitBreakerBridge($breakers->for('payments'))]);
+ * ```php
+ * use KaririCode\ServiceClient\Integration\CircuitBreakerBridge;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\FakeCircuitBreaker;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $breaker = new FakeCircuitBreaker();
+ * $policy = new CircuitBreakerBridge($breaker);
+ * $transport = RecordingTransport::answering(200, 'available');
+ * assert($policy->intercept(ServiceRequest::http('catalog', 'GET', '/items'), $transport->send(...))->body === 'available');
+ * assert($breaker->successes === 1);
+ * ```
  *
  * References: ADR-007; kariricode/contract Resilience\CircuitBreaker;
  * Nygard, Release It! (2nd ed.), ch. 5.

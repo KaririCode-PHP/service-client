@@ -31,7 +31,20 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $limit = new RateLimitInterceptor(maxTokens: 20.0, refillRate: 5.0);
+ * ```php
+ * use KaririCode\ServiceClient\Core\Interceptor\RateLimitInterceptor;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\FakeClock;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $clock = new FakeClock();
+ * $policy = new RateLimitInterceptor(maxTokens: 1, refillRate: 1.0, clock: $clock->reader(), sleep: $clock->sleeper());
+ * $transport = RecordingTransport::answering(200, 'available');
+ * $request = ServiceRequest::http('catalog', 'GET', '/items');
+ * $policy->intercept($request, $transport->send(...));
+ * $policy->intercept($request, $transport->send(...));
+ * assert(count($transport->requests) === 2 && $clock->now === 1001.0);
+ * ```
  *
  * References: ADR-007; Tanenbaum and Wetherall, Computer Networks (5th
  * ed.), §5.4.2 "token bucket".

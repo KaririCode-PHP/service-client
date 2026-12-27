@@ -12,7 +12,19 @@ namespace KaririCode\ServiceClient\Exception;
  * Preconditions: implemented by the corresponding final component failures.
  * Thread-safety: interface, no state.
  * Side effects: none.
- * Example: catch (RequestException $failure) to inspect its code within the group.
+ * Example:
+ *
+ * ```php
+ * use KaririCode\ServiceClient\Exception\RequestException;
+ * use KaririCode\ServiceClient\Exception\InvalidMethodException;
+ *
+ * try {
+ *     throw InvalidMethodException::methodNotAToken();
+ * } catch (RequestException $failure) {
+ *     assert($failure->getCode() === 6471);
+ * }
+ * ```
+ *
  * References: ADR-012; Specification §8.4.
  *
  * @api

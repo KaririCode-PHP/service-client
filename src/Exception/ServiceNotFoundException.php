@@ -12,7 +12,16 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  * Preconditions: construct through a named factory corresponding to the failed rule.
  * Thread-safety: immutable once built.
  * Side effects: none.
- * Example: throw ServiceNotFoundException::serviceNotFound('payments');
+ * Example:
+ *
+ * ```php
+ * use KaririCode\ServiceClient\Exception\ServiceNotFoundException;
+ *
+ * $failure = ServiceNotFoundException::serviceNotFound('payments');
+ * assert($failure->getCode() === 6401);
+ * assert($failure->service === 'payments');
+ * ```
+ *
  * References: ADR-006, ADR-012; Specification §8.4 and §29.2.
  *
  * @api

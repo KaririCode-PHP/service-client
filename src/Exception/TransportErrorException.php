@@ -12,7 +12,16 @@ use KaririCode\Exception\RuntimeException as RuntimeBase;
  * Preconditions: construct through a named factory corresponding to the failed rule.
  * Thread-safety: immutable once built.
  * Side effects: none.
- * Example: throw TransportErrorException::notAnEventStream('payments');
+ * Example:
+ *
+ * ```php
+ * use KaririCode\ServiceClient\Exception\TransportErrorException;
+ *
+ * $failure = TransportErrorException::notAnEventStream('payments');
+ * assert($failure->getCode() === 6420);
+ * assert($failure->service === 'payments');
+ * ```
+ *
  * References: ADR-006, ADR-012; Specification §8.4 and §29.2.
  *
  * @api

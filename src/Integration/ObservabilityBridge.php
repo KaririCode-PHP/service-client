@@ -28,10 +28,19 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $observability = new ObservabilityBridge(
- *         spanFactory: static fn(string $name, array $attributes) => $tracer->record($name, $attributes),
- *         metricRecorder: static fn(string $name, float $value, array $labels) => $metrics->observe($name, $value, $labels),
- *     );
+ * ```php
+ * use KaririCode\ServiceClient\Integration\ObservabilityBridge;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $spans = [];
+ * $policy = new ObservabilityBridge(spanFactory: static function (string $name, array $attributes) use (&$spans): void {
+ *     $spans[$name] = $attributes;
+ * });
+ * $transport = RecordingTransport::answering(200, 'available');
+ * $policy->intercept(ServiceRequest::http('catalog', 'GET', '/items'), $transport->send(...));
+ * assert($spans['service_client.catalog.GET']['status'] === 200);
+ * ```
  *
  * References: ADR-003, ADR-007; OpenTelemetry semantic conventions for
  * RPC spans.

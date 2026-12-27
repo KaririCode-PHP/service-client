@@ -34,9 +34,15 @@ use KaririCode\ServiceClient\Exception\RequestException;
  *
  * Example:
  *
- *     $request = ServiceRequest::http('payments', 'POST', '/charges', ['amount' => 1999])
- *         ->withHeaders(['Idempotency-Key' => $key])
- *         ->withTimeout(2.5);
+ * ```php
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $original = ServiceRequest::http('catalog', 'GET', '/items');
+ * $updated = $original->withHeaders(['Accept' => 'application/json'])->withTimeout(2.0);
+ * assert($original->header('Accept') === null);
+ * assert($updated->header('accept') === 'application/json');
+ * assert($updated->timeoutSeconds === 2.0);
+ * ```
  *
  * References: ADR-004, ADR-008; RFC 9110 §5.1, §5.5; CWE-113. ARFA 1.3 P2:
  * immutable values.

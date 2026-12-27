@@ -12,7 +12,19 @@ namespace KaririCode\ServiceClient\Exception;
  * Preconditions: implemented by the corresponding final component failures.
  * Thread-safety: interface, no state.
  * Side effects: none.
- * Example: catch (ConfigurationException $failure) to inspect its code within the group.
+ * Example:
+ *
+ * ```php
+ * use KaririCode\ServiceClient\Exception\ConfigurationException;
+ * use KaririCode\ServiceClient\Exception\ServiceNotFoundException;
+ *
+ * try {
+ *     throw ServiceNotFoundException::serviceNotFound('payments');
+ * } catch (ConfigurationException $failure) {
+ *     assert($failure->getCode() === 6401);
+ * }
+ * ```
+ *
  * References: ADR-012; Specification §8.4.
  *
  * @api

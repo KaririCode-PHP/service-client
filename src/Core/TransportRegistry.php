@@ -29,9 +29,16 @@ use KaririCode\ServiceClient\Exception\ConfigurationException;
  *
  * Example:
  *
- *     $transports = new TransportRegistry();
- *     $transports->registerTransport(new HttpTransport());
- *     $transports->registerStreamingTransport(new SseTransport());
+ * ```php
+ * use KaririCode\ServiceClient\Core\TransportRegistry;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\Enum\Protocol;
+ *
+ * $registry = new TransportRegistry();
+ * $transport = RecordingTransport::answering(200);
+ * $registry->registerTransport($transport);
+ * assert($registry->transport(Protocol::Http) === $transport);
+ * ```
  *
  * References: ADR-001, ADR-002.
  *

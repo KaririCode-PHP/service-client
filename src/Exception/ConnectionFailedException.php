@@ -12,7 +12,17 @@ use KaririCode\Exception\RuntimeException as RuntimeBase;
  * Preconditions: construct through a named factory corresponding to the failed rule.
  * Thread-safety: immutable once built.
  * Side effects: none.
- * Example: throw ConnectionFailedException::streamNotOpened('payments', $cause);
+ * Example:
+ *
+ * ```php
+ * use KaririCode\ServiceClient\Exception\ConnectionFailedException;
+ *
+ * $cause = new RuntimeException('example cause');
+ * $failure = ConnectionFailedException::streamNotOpened('payments', $cause);
+ * assert($failure->getCode() === 6410);
+ * assert($failure->getPrevious() === $cause);
+ * ```
+ *
  * References: ADR-006, ADR-012; Specification §8.4 and §29.2.
  *
  * @api

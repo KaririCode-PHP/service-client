@@ -43,9 +43,21 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     foreach ($client->stream(ServiceRequest::sse('prices', '/stream')) as $event) {
- *         $board->update($event->metadata['event_type'], $event->body);
- *     }
+ * ```php
+ * use KaririCode\ServiceClient\Core\Transport\SseTransport;
+ * use KaririCode\ServiceClient\Tests\Integration\LocalServer;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $server = LocalServer::start();
+ * try {
+ *     $request = ServiceRequest::sse('catalog', '/sse')
+ *         ->withMetadata(['_endpoint' => 'http://127.0.0.1:' . $server->port]);
+ *     $events = iterator_to_array((new SseTransport())->stream($request));
+ *     assert($events !== [] && $events[0]->body === '1');
+ * } finally {
+ *     $server->stop();
+ * }
+ * ```
  *
  * References: ADR-008; WHATWG HTML §9.2 (server-sent events).
  *

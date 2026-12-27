@@ -29,8 +29,13 @@ use KaririCode\ServiceClient\Exception\ConfigurationException;
  *
  * Example:
  *
- *     $endpoint = new ServiceEndpoint(host: 'payments.internal', port: 8443, protocol: Protocol::Http);
- *     $endpoint->baseUri(); // https://payments.internal:8443
+ * ```php
+ * use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
+ * use KaririCode\ServiceClient\Enum\Protocol;
+ *
+ * $endpoint = new ServiceEndpoint('catalog.example', 443, Protocol::Http, basePath: '/v1');
+ * assert($endpoint->baseUri() === 'https://catalog.example/v1');
+ * ```
  *
  * References: ADR-008; RFC 3986 §3.2 (authority); RFC 1123 §2.1 (host
  * names). ARFA 1.3 P2: immutable values.

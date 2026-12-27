@@ -29,8 +29,18 @@ use KaririCode\ServiceClient\ValueObject\ServiceRequest;
  *
  * Example:
  *
- *     $ws = new WebSocketTransport(static fn(ServiceRequest $request): Channel
- *         => new AmpChannel($request->metadata['_endpoint'] . $request->metadata['path'], $request->headers));
+ * ```php
+ * use KaririCode\ServiceClient\Core\Transport\WebSocketTransport;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\FakeChannel;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $transport = new WebSocketTransport(static fn(ServiceRequest $request): FakeChannel => new FakeChannel());
+ * $channel = $transport->connect(ServiceRequest::websocket('catalog', '/updates'));
+ * $channel->send('hello');
+ * assert($channel->receive()->body === 'hello');
+ * $channel->close();
+ * assert(!$channel->isOpen());
+ * ```
  *
  * References: ADR-002; RFC 6455.
  *

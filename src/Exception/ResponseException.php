@@ -29,11 +29,14 @@ use KaririCode\Exception\RuntimeException as RuntimeBase;
  *
  * Example:
  *
- *     try {
- *         $data = $result->response->json();
- *     } catch (ResponseException $e) {
- *         $message = $e->getMessage(); // [SC_6430] Response body is not valid JSON: Syntax error.
- *     }
+ * ```php
+ * use KaririCode\ServiceClient\Exception\ResponseException;
+ *
+ * $cause = new JsonException('example cause');
+ * $failure = ResponseException::bodyNotJson($cause);
+ * assert($failure->getCode() === 6430);
+ * assert($failure->getPrevious() === $cause);
+ * ```
  *
  * References: ADR-006; ADR-011; Spec V4.3.3 §8.4; KaririCode Specification
  * ADR-001 and ADR-002; RFC 8259; CWE-209.

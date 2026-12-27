@@ -22,7 +22,14 @@ namespace KaririCode\ServiceClient\Enum;
  *
  * Example:
  *
- *     $endpoint = new ServiceEndpoint(host: 'events.internal', port: 443, protocol: Protocol::Sse);
+ * ```php
+ * use KaririCode\ServiceClient\Enum\Protocol;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $request = ServiceRequest::sse('prices', '/events');
+ * assert($request->protocol === Protocol::Sse);
+ * assert(Protocol::Http->name === 'Http');
+ * ```
  *
  * References: ADR-002. ARFA 1.3 E-003: pure enums.
  *

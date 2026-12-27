@@ -29,7 +29,16 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $pipeline = new InterceptorPipeline()->addInterceptor(new TimeoutInterceptor(5.0));
+ * ```php
+ * use KaririCode\ServiceClient\Core\Interceptor\TimeoutInterceptor;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $policy = new TimeoutInterceptor(3.0);
+ * $transport = RecordingTransport::answering(200);
+ * $policy->intercept(ServiceRequest::http('catalog', 'GET', '/items'), $transport->send(...));
+ * assert($transport->last()->timeoutSeconds === 3.0);
+ * ```
  *
  * References: ADR-001; Nygard, Release It! (2nd ed.), ch. 5 "Timeouts".
  *

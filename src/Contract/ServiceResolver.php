@@ -27,7 +27,18 @@ use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
  *
  * Example:
  *
- *     $endpoint = $resolver->has('payments') ? $resolver->resolve('payments') : $fallback;
+ * ```php
+ * use KaririCode\ServiceClient\Contract\ServiceResolver;
+ * use KaririCode\ServiceClient\Core\MapServiceResolver;
+ * use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
+ * use KaririCode\ServiceClient\Enum\Protocol;
+ *
+ * $resolver = new MapServiceResolver();
+ * assert($resolver instanceof ServiceResolver);
+ * $endpoint = new ServiceEndpoint('catalog.example', 443, Protocol::Http);
+ * $resolver->register('catalog', $endpoint);
+ * assert($resolver->has('catalog') && $resolver->resolve('catalog') === $endpoint);
+ * ```
  *
  * References: ADR-001; Richardson, Microservices Patterns, ch. 3
  * (client-side service discovery).

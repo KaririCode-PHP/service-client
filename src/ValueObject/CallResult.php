@@ -22,8 +22,15 @@ namespace KaririCode\ServiceClient\ValueObject;
  *
  * Example:
  *
- *     $result = $client->call($request);
- *     $logger->info('charged', ['attempts' => $result->attemptCount, 'trace' => $result->traceId]);
+ * ```php
+ * use KaririCode\ServiceClient\ValueObject\CallResult;
+ * use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+ *
+ * $response = new ServiceResponse(200, 'available');
+ * $result = new CallResult($response, attemptCount: 2, totalDurationMs: 2.5);
+ * assert($result->response === $response);
+ * assert($result->attemptCount === 2 && $result->totalDurationMs === 2.5);
+ * ```
  *
  * References: ADR-004; W3C Trace Context §3.2. ARFA 1.3 P2: immutable
  * values.

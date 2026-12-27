@@ -31,7 +31,20 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $logging = new LoggingInterceptor($logger->info(...));
+ * ```php
+ * use KaririCode\ServiceClient\Core\Interceptor\LoggingInterceptor;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $entries = [];
+ * $policy = new LoggingInterceptor(static function (string $message, array $context) use (&$entries): void {
+ *     $entries[] = $context;
+ * });
+ * $transport = RecordingTransport::answering(200, 'available');
+ * $response = $policy->intercept(ServiceRequest::http('catalog', 'GET', '/items'), $transport->send(...));
+ * assert($response->body === 'available');
+ * assert($entries[0]['service'] === 'catalog');
+ * ```
  *
  * References: ADR-001; PSR-3; OWASP ASVS 5.0 V16 (security logging).
  *

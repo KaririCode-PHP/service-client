@@ -31,7 +31,17 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $tracing = new TracingInterceptor(static fn(): ?string => $tracer->activeSpan()?->traceId());
+ * ```php
+ * use KaririCode\ServiceClient\Core\Interceptor\TracingInterceptor;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $id = str_repeat('a', 32);
+ * $policy = new TracingInterceptor(static fn(): string => $id);
+ * $transport = RecordingTransport::answering(200);
+ * $policy->intercept(ServiceRequest::http('catalog', 'GET', '/items'), $transport->send(...));
+ * assert(str_starts_with($transport->last()->header('traceparent'), '00-' . $id . '-'));
+ * ```
  *
  * References: ADR-007; W3C Trace Context Level 1 §3.2 (traceparent).
  *

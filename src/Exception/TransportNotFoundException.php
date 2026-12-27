@@ -13,7 +13,17 @@ use KaririCode\ServiceClient\Enum\Protocol;
  * Preconditions: construct through a named factory corresponding to the failed rule.
  * Thread-safety: immutable once built.
  * Side effects: none.
- * Example: throw TransportNotFoundException::transportNotFound(Protocol::Sse, 'streaming');
+ * Example:
+ *
+ * ```php
+ * use KaririCode\ServiceClient\Exception\TransportNotFoundException;
+ * use KaririCode\ServiceClient\Enum\Protocol;
+ *
+ * $failure = TransportNotFoundException::transportNotFound(Protocol::Sse, 'streaming');
+ * assert($failure->getCode() === 6402);
+ * assert($failure->protocol === Protocol::Sse && $failure->pattern === 'streaming');
+ * ```
+ *
  * References: ADR-006, ADR-012; Specification §8.4 and §29.2.
  *
  * @api

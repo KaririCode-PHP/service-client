@@ -40,8 +40,24 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $client = ServiceClientFactory::create()->withResolver($resolver)->withTransports($transports)->build();
- *     $result = $client->call(ServiceRequest::http('payments', 'GET', '/charges/ch_1'));
+ * ```php
+ * use KaririCode\ServiceClient\Core\ServiceClient;
+ * use KaririCode\ServiceClient\Core\MapServiceResolver;
+ * use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
+ * use KaririCode\ServiceClient\Enum\Protocol;
+ * use KaririCode\ServiceClient\Core\TransportRegistry;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\Core\InterceptorPipeline;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $resolver = new MapServiceResolver();
+ * $resolver->register('catalog', new ServiceEndpoint('catalog.example', 443, Protocol::Http));
+ * $registry = new TransportRegistry();
+ * $registry->registerTransport(RecordingTransport::answering(200, 'available'));
+ * $client = new ServiceClient($resolver, $registry, new InterceptorPipeline());
+ * $result = $client->call(ServiceRequest::http('catalog', 'GET', '/items'));
+ * assert($result->response->body === 'available' && $result->attemptCount === 1);
+ * ```
  *
  * References: ADR-001, ADR-004; Richardson, Microservices Patterns, ch. 3.
  * ARFA 1.3 P4: protocol-agnostic core.

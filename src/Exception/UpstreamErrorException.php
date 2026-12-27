@@ -27,10 +27,15 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $response = $next($request);
- *     if ($response->isServerError()) {
- *         throw UpstreamErrorException::serverError($request->service, $response);
- *     }
+ * ```php
+ * use KaririCode\ServiceClient\Exception\UpstreamErrorException;
+ * use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+ *
+ * $response = new ServiceResponse(503, null);
+ * $failure = UpstreamErrorException::serverError('payments', $response);
+ * assert($failure->getCode() === 6423);
+ * assert($failure->response === $response);
+ * ```
  *
  * References: ADR-007; Spec V4.3.3 §8.4 (Runtime family); Nygard,
  * Release It! (2nd ed.), ch. 5.

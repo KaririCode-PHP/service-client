@@ -27,14 +27,17 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $channel = $client->connect(ServiceRequest::websocket('quotes', '/live'));
- *     try {
- *         foreach ($channel->listen() as $message) {
- *             $board->update($message->json());
- *         }
- *     } finally {
- *         $channel->close();
- *     }
+ * ```php
+ * use KaririCode\ServiceClient\Contract\Channel;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\FakeChannel;
+ *
+ * $channel = new FakeChannel();
+ * assert($channel instanceof Channel);
+ * $channel->send('hello');
+ * assert($channel->receive()->body === 'hello');
+ * $channel->close();
+ * assert(!$channel->isOpen());
+ * ```
  *
  * References: ADR-001; RFC 6455 §5 (data framing).
  *

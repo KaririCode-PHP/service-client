@@ -50,7 +50,21 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $retry = new RetryInterceptor(maxAttempts: 4, backoff: new Backoff(baseDelayMs: 100, maxDelayMs: 2_000));
+ * ```php
+ * use KaririCode\ServiceClient\Core\Interceptor\RetryInterceptor;
+ * use KaririCode\ServiceClient\ValueObject\Backoff;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ * use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+ *
+ * $delays = [];
+ * $policy = new RetryInterceptor(maxAttempts: 2, backoff: new Backoff(baseDelayMs: 100),
+ *     sleep: static function (int $delay) use (&$delays): void { $delays[] = $delay; });
+ * $transport = new RecordingTransport(new ServiceResponse(503, null), new ServiceResponse(200, 'available'));
+ * $response = $policy->intercept(ServiceRequest::http('catalog', 'GET', '/items'), $transport->send(...));
+ * assert($response->body === 'available' && count($transport->requests) === 2);
+ * assert($delays !== []);
+ * ```
  *
  * References: ADR-009, ADR-010; RFC 9110 §9.2.2 (idempotent methods), §10.2.3
  * (Retry-After); draft-ietf-httpapi-idempotency-key-header; Brooker,

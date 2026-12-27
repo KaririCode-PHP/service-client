@@ -12,7 +12,16 @@ use KaririCode\Exception\RuntimeException as RuntimeBase;
  * Preconditions: construct through a named factory corresponding to the failed rule.
  * Thread-safety: immutable once built.
  * Side effects: none.
- * Example: throw ChannelClosedException::channelClosed('payments');
+ * Example:
+ *
+ * ```php
+ * use KaririCode\ServiceClient\Exception\ChannelClosedException;
+ *
+ * $failure = ChannelClosedException::channelClosed('payments');
+ * assert($failure->getCode() === 6460);
+ * assert($failure->service === 'payments');
+ * ```
+ *
  * References: ADR-006, ADR-012; Specification §8.4 and §29.2.
  *
  * @api

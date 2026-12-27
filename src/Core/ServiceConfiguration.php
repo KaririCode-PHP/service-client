@@ -27,11 +27,18 @@ use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
  *
  * Example:
  *
- *     $factory->configureService('payments', new ServiceConfiguration(
- *         endpoint: new ServiceEndpoint(host: 'payments.internal', port: 443, protocol: Protocol::Http),
- *         interceptors: [AuthInterceptor::bearer($token), new CircuitBreakerInterceptor()],
- *         defaultTimeoutSeconds: 2.0,
- *     ));
+ * ```php
+ * use KaririCode\ServiceClient\Core\ServiceConfiguration;
+ * use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
+ * use KaririCode\ServiceClient\Enum\Protocol;
+ * use KaririCode\ServiceClient\Core\Interceptor\TimeoutInterceptor;
+ *
+ * $endpoint = new ServiceEndpoint('catalog.example', 443, Protocol::Http);
+ * $policy = new TimeoutInterceptor(2.0);
+ * $config = new ServiceConfiguration($endpoint, [$policy], defaultTimeoutSeconds: 3.0);
+ * assert($config->endpoint === $endpoint && $config->interceptors === [$policy]);
+ * assert($config->defaultTimeoutSeconds === 3.0);
+ * ```
  *
  * References: ADR-001, ADR-004. ARFA 1.3 P2: immutable values.
  *

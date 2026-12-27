@@ -24,10 +24,14 @@ use KaririCode\ServiceClient\Exception\ResponseException;
  *
  * Example:
  *
- *     $response = $client->call($request)->response;
- *     if ($response->isSuccess()) {
- *         $charge = $response->json();
- *     }
+ * ```php
+ * use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+ *
+ * $response = new ServiceResponse(200, '{"name":"Ada"}', ['Content-Type' => 'application/json']);
+ * assert($response->isSuccess());
+ * assert($response->header('content-type') === 'application/json');
+ * assert($response->json() === ['name' => 'Ada']);
+ * ```
  *
  * References: ADR-004; RFC 9110 §15 (status codes); RFC 8259 (JSON).
  * ARFA 1.3 P2: immutable values.
