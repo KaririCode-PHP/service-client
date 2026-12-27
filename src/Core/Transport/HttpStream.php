@@ -73,6 +73,33 @@ final readonly class HttpStream
         return [$stream, $this->status($lines), $this->headers($lines)];
     }
 
+    /**
+     * Read a singleton directly from the final response's raw header lines.
+     * Unlike the combined header map, the raw occurrence count cannot be
+     * hidden by a malformed quoted parameter spanning two header lines.
+     *
+     * @param resource $stream
+     *
+     * @return string|null A value only when exactly one occurrence exists.
+     */
+    public function singletonHeader($stream, string $name): ?string
+    {
+        $value = null;
+        foreach ($this->headerLines($stream) as $line) {
+            $parts = explode(separator: ':', string: $line, limit: 2);
+            if (count($parts) !== 2 || strcasecmp(trim($parts[0]), $name) !== 0) {
+                continue;
+            }
+
+            if ($value !== null) {
+                return null;
+            }
+            $value = trim($parts[1]);
+        }
+
+        return $value;
+    }
+
     /** @throws RequestException|ConfigurationException When the URL cannot be built */
     private function url(ServiceRequest $request): string
     {

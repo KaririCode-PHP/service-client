@@ -97,6 +97,18 @@ switch (true) {
         $event("data: invalid\n\n");
         break;
 
+    case $path === '/sse-split-quoted-media':
+        header('Content-Type: text/event-stream; example="one', false);
+        header('Content-type: two"', false);
+        $event("data: invalid\n\n");
+        break;
+
+    case $path === '/sse-split-quoted-media-case':
+        header('Content-Type: text/event-stream; example="one', false);
+        header('content-type: two"', false);
+        $event("data: invalid\n\n");
+        break;
+
     case $path === '/sse-byte-boundary':
         $send(200, ": ignored\n\ndata: x\n\n", 'text/event-stream');
         break;

@@ -71,14 +71,14 @@ final readonly class SseTransport implements StreamingTransport
         $method = strtoupper($request->method);
         $limit = $this->responseLimit($method);
         [$outgoing, $body] = $this->prepare($request, $method);
-        [$stream, $status, $responseHeaders] = $this->http->open(request: $outgoing, method: $method, body: $body, timeout: $request->timeoutSeconds);
+        [$stream, $status] = $this->http->open(request: $outgoing, method: $method, body: $body, timeout: $request->timeoutSeconds);
 
         try {
             if ($status < 200 || $status > 299) {
                 throw TransportException::streamRejected($request->service, $status);
             }
 
-            if ($this->contentType($responseHeaders) !== 'text/event-stream') {
+            if ($this->contentType($this->http->singletonHeader($stream, 'Content-Type')) !== 'text/event-stream') {
                 throw TransportException::notAnEventStream($request->service);
             }
 
@@ -126,28 +126,14 @@ final readonly class SseTransport implements StreamingTransport
         return [$outgoing, $body];
     }
 
-    /**
-     * The media type of the response, lower-cased; empty when absent.
-     *
-     * @param array<string, string> $headers
-     */
-    private function contentType(array $headers): string
+    /** The media type essence, lower-cased; empty for an unavailable or ambiguous singleton. */
+    private function contentType(?string $value): string
     {
-        $media = null;
-        foreach ($headers as $name => $value) {
-            if (strcasecmp(strval($name), 'Content-Type') !== 0) {
-                continue;
-            }
-
-            // A repeated singleton is ambiguous, including different case.
-            if ($media !== null || $this->hasAmbiguousDelimiter($value)) {
-                return '';
-            }
-
-            $media = strtolower(trim(explode(separator: ';', string: $value, limit: 2)[0]));
+        if ($value === null || $this->hasAmbiguousDelimiter($value)) {
+            return '';
         }
 
-        return $media ?? '';
+        return strtolower(trim(explode(separator: ';', string: $value, limit: 2)[0]));
     }
 
     /** Reject an unquoted comma (a joined singleton) or an unterminated quoted parameter. */

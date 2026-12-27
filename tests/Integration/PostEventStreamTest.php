@@ -147,6 +147,8 @@ final class PostEventStreamTest extends TestCase
     {
         yield ['/sse-pseudo-media'];
         yield ['/sse-ambiguous-media'];
+        yield ['/sse-split-quoted-media'];
+        yield ['/sse-split-quoted-media-case'];
         yield ['/sse-malformed-media'];
         yield ['/sse-untyped'];
     }
