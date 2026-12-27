@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Contract;
 
+use KaririCode\ServiceClient\Exception\ChannelClosedException;
 use KaririCode\ServiceClient\Exception\ServiceClientException;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
@@ -17,7 +18,7 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * factory of WebSocketTransport or another BidirectionalTransport.
  *
  * Preconditions: send() and receive() on a closed channel throw
- * TransportException::channelClosed().
+ * ChannelClosedException::channelClosed().
  *
  * Thread-safety: a channel belongs to one caller; implementations need
  * not be safe for concurrent use.

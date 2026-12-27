@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Core\Interceptor;
 
+use KaririCode\ServiceClient\Exception\InvalidConfigurationException;
 use KaririCode\ServiceClient\Contract\CredentialProvider;
 use KaririCode\ServiceClient\Contract\Interceptor;
 use KaririCode\ServiceClient\Contract\StreamInterceptor;
@@ -90,7 +91,7 @@ final readonly class AuthInterceptor implements Interceptor, StreamInterceptor
     public static function basic(string $username, #[\SensitiveParameter] string $password): self
     {
         if (str_contains($username, ':')) {
-            throw ConfigurationException::basicUserHasAColon();
+            throw InvalidConfigurationException::basicUserHasAColon();
         }
 
         $credentials = base64_encode($username . ':' . $password);
@@ -130,7 +131,7 @@ final readonly class AuthInterceptor implements Interceptor, StreamInterceptor
         $headers = $provider($request);
 
         if (!is_array($headers) || !array_all($headers, static fn(mixed $value, int|string $name): bool => is_string($name) && is_string($value))) {
-            throw ConfigurationException::headerProviderMalformed();
+            throw InvalidConfigurationException::headerProviderMalformed();
         }
 
         /** @var array<string, string> $headers the analysers do not narrow an array from array_all() over its keys and values (E-077) */
@@ -141,7 +142,7 @@ final readonly class AuthInterceptor implements Interceptor, StreamInterceptor
     private static function text(mixed $token): string
     {
         if (!is_string($token)) {
-            throw ConfigurationException::tokenNotAString();
+            throw InvalidConfigurationException::tokenNotAString();
         }
 
         return $token;

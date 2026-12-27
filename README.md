@@ -173,7 +173,7 @@ new RetryInterceptor(maxAttempts: 4, backoff: new Backoff(baseDelayMs: 100, maxD
 | `SseTransport` | Sse | Fails on a status outside 2xx or a content type other than `text/event-stream`; events carry `event_type` and `last_event_id` |
 | `WebSocketTransport` | WebSocket | Opens channels through your factory (Amp, Ratchet, Swoole) |
 
-The 5.2.0 release target implements [ADR-013](docs/adr/ADR-013-bounded-post-event-stream.md):
+The unapproved 6.0.0 alternative includes [ADR-013](docs/adr/ADR-013-bounded-post-event-stream.md):
 an explicit `ServiceRequest::ssePost()` requires a transport instantiated with
 a host-selected positive `maxPostResponseBytes`. The POST opening reuses the
 HTTP body and header policy. The byte limit covers framing and comments; the
@@ -228,13 +228,18 @@ Each named constructor states one rule and sets typed data that a
 handler reads instead of the message: `$service`, `$component`,
 `$header`, `$seconds`, `$status`, `$limit`… (ADR-012).
 
-| Class | Family | Codes |
+| Catch group | Concrete classes | Family |
 |---|---|---|
-| `ConfigurationException` | Configuration | 6401 service not found, 6402 transport not found, 6490 invalid configuration, 6491 invalid endpoint |
-| `TransportException` | Runtime | 6410 connection failed, 6411 timeout, 6420 transport error, 6421 stream rejected, 6422 response too large, 6460 channel closed |
-| `CircuitOpenException` | Runtime (`CallNotPermittedException`) | 6440 circuit open, with `retryAfterSeconds` |
-| `ResponseException` | Runtime, and Protocol until 5.0.0 ([ADR-011](docs/adr/ADR-011-a-malformed-response-is-a-fault-of-the-server.md)) | 6430 response not decodable |
-| `RequestException` | Validation | 6431 payload not encodable, 6470 invalid header, 6471 invalid method, 6472 invalid path |
+| `ConfigurationException` (marker) | `ServiceNotFoundException` (6401), `TransportNotFoundException` (6402), `InvalidConfigurationException` (6490), `InvalidEndpointException` (6491) | Configuration |
+| `TransportException` (marker) | `ConnectionFailedException` (6410), `TimeoutException` (6411), `TransportErrorException` (6420), `StreamRejectedException` (6421), `ResponseTooLargeException` (6422), `ChannelClosedException` (6460) | Runtime |
+| `CircuitOpenException` | `CircuitOpenException` (6440) | Runtime (`CallNotPermittedException`) |
+| `ResponseException` | `ResponseException` (6430) | Runtime |
+| `RequestException` (marker) | `PayloadNotEncodableException` (6431), `InvalidHeaderException` (6470), `InvalidMethodException` (6471), `InvalidPathException` (6472) | Validation |
+
+The group names retain their catch behavior but no longer construct failures.
+Use the code-specific class for its typed properties and named constructors.
+The former Protocol classification of malformed responses is removed.
+See the [strict exception migration alternative](docs/quality/STRICT-EXCEPTION-6-TARGET.md).
 
 `UpstreamErrorException` (6423) only travels inside `CircuitBreakerBridge`.
 
@@ -281,7 +286,7 @@ composer sbom        # CycloneDX 1.5 to sbom.cdx.json
 
 - [SPEC-001: KaririCode\ServiceClient](docs/spec/SPEC-001-service-client.md)
 - [Architecture decision records](docs/adr)
-- [5.2.0 candidate quality record](docs/quality/QD-V4103-CANDIDATE.md)
+- [Predecessor 5.2.0 candidate quality record](docs/quality/QD-V4103-CANDIDATE.md)
 - [POST stream admission boundaries](docs/quality/POST-STREAM-ADMISSION.md)
 - [QD-V480-COMPLIANCE: kariricode/service-client](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/service-client](docs/quality/QD-V460-COMPLIANCE.md)

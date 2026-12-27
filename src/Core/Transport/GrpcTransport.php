@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Core\Transport;
 
+use KaririCode\ServiceClient\Exception\TransportErrorException;
 use KaririCode\ServiceClient\Contract\Transport;
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ServiceClientException;
@@ -56,7 +57,7 @@ final readonly class GrpcTransport implements Transport
     public function send(ServiceRequest $request): ServiceResponse
     {
         if ($this->invoker === null) {
-            throw TransportException::grpcInvokerMissing($request->service);
+            throw TransportErrorException::grpcInvokerMissing($request->service);
         }
 
         $target = sprintf('%s:%s', $this->metadata($request, '_host'), $this->metadata($request, '_port'));
@@ -68,7 +69,7 @@ final readonly class GrpcTransport implements Transport
         } catch (ServiceClientException $exception) {
             throw $exception;
         } catch (\Throwable $exception) {
-            throw TransportException::grpcInvokerFailed(service: $request->service, previous: $exception);
+            throw TransportErrorException::grpcInvokerFailed(service: $request->service, previous: $exception);
         }
 
         $unpacked = $this->unpack(result: $result, request: $request);
@@ -110,7 +111,7 @@ final readonly class GrpcTransport implements Transport
         $code = $fields['code'] ?? null;
 
         if (!is_array($result) || !is_int($code)) {
-            throw TransportException::grpcStatusMissing($request->service);
+            throw TransportErrorException::grpcStatusMissing($request->service);
         }
 
         /** @var mixed $details Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */

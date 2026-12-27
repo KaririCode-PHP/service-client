@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Core\Transport;
 
+use KaririCode\ServiceClient\Exception\TransportErrorException;
 use KaririCode\ServiceClient\Contract\BidirectionalTransport;
 use KaririCode\ServiceClient\Contract\Channel;
 use KaririCode\ServiceClient\Enum\Protocol;
-use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 
 // ── Transport: WebSocketTransport ────────────────────────────────────
@@ -47,13 +47,13 @@ final readonly class WebSocketTransport implements BidirectionalTransport
     public function connect(ServiceRequest $request): Channel
     {
         if ($this->channelFactory === null) {
-            throw TransportException::webSocketFactoryMissing($request->service);
+            throw TransportErrorException::webSocketFactoryMissing($request->service);
         }
 
         $channel = ($this->channelFactory)($request);
 
         if (!$channel instanceof Channel) {
-            throw TransportException::webSocketFactoryReturnedNoChannel($request->service);
+            throw TransportErrorException::webSocketFactoryReturnedNoChannel($request->service);
         }
 
         return $channel;

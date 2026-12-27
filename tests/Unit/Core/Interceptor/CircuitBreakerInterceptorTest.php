@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Tests\Unit\Core\Interceptor;
 
+use KaririCode\ServiceClient\Exception\ConnectionFailedException;
+use KaririCode\ServiceClient\Exception\InvalidPathException;
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\CircuitOpenException;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
@@ -53,7 +55,7 @@ final class CircuitBreakerInterceptorTest extends TestCase
     public function transportAndResponseFailuresCount(): void
     {
         $breaker = $this->breaker(threshold: 2);
-        $failing = new RecordingTransport(TransportException::connectionFailed('payments', 'refused'), ResponseException::notDecodable('Syntax error'));
+        $failing = new RecordingTransport(ConnectionFailedException::streamNotOpened('payments', new \RuntimeException('refused')), ResponseException::bodyNotJson(new \RuntimeException('Syntax error')));
 
         foreach ([TransportException::class, ResponseException::class] as $expected) {
             try {
@@ -88,7 +90,7 @@ final class CircuitBreakerInterceptorTest extends TestCase
     public function theCallersOwnMistakesDoNotCount(): void
     {
         $breaker = $this->breaker(threshold: 1);
-        $invalid = new RecordingTransport(RequestException::invalidPath());
+        $invalid = new RecordingTransport(InvalidPathException::invalidPath());
 
         for ($i = 0; $i < 3; ++$i) {
             try {

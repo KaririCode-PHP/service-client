@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Core\Interceptor;
 
+use KaririCode\ServiceClient\Exception\InvalidConfigurationException;
 use KaririCode\ServiceClient\Contract\Interceptor;
 use KaririCode\ServiceClient\Exception\CircuitOpenException;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
@@ -68,7 +69,7 @@ final class CircuitBreakerInterceptor implements Interceptor
         ?\Closure $clock = null,
     ) {
         if ($failureThreshold < 1 || $openDurationSeconds <= 0.0) {
-            throw ConfigurationException::circuitBreakerSettingsInvalid();
+            throw InvalidConfigurationException::circuitBreakerSettingsInvalid();
         }
 
         $this->clock = $clock ?? static fn(): float => (float) hrtime(true) / 1e9;

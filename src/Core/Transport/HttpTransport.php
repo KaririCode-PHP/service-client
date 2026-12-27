@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Core\Transport;
 
+use KaririCode\ServiceClient\Exception\TransportErrorException;
+use KaririCode\ServiceClient\Exception\TimeoutException;
+use KaririCode\ServiceClient\Exception\ResponseTooLargeException;
+use KaririCode\ServiceClient\Exception\InvalidConfigurationException;
 use KaririCode\ServiceClient\Contract\Transport;
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
@@ -50,7 +54,7 @@ final readonly class HttpTransport implements Transport
         private HttpStream $http = new HttpStream(),
     ) {
         if (!($defaultTimeoutSeconds > 0.0 && $defaultTimeoutSeconds < INF) || $maxResponseBytes < 1 || $maxResponseBytes === PHP_INT_MAX) {
-            throw ConfigurationException::httpLimitsNotPositive();
+            throw InvalidConfigurationException::httpLimitsNotPositive();
         }
     }
 
@@ -93,15 +97,15 @@ final readonly class HttpTransport implements Transport
         $content = stream_get_contents($stream, $this->maxResponseBytes + 1);
 
         if (stream_get_meta_data($stream)['timed_out']) {
-            throw TransportException::timeout($request->service, $timeout);
+            throw TimeoutException::timeout($request->service, $timeout);
         }
 
         if ($content === false) {
-            throw TransportException::bodyNotRead($request->service);
+            throw TransportErrorException::bodyNotRead($request->service);
         }
 
         if (strlen($content) > $this->maxResponseBytes) {
-            throw TransportException::responseTooLarge($request->service, $this->maxResponseBytes);
+            throw ResponseTooLargeException::responseTooLarge($request->service, $this->maxResponseBytes);
         }
 
         return $content;

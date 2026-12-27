@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Core\Transport;
 
+use KaririCode\ServiceClient\Exception\PayloadNotEncodableException;
 use KaririCode\ServiceClient\Exception\RequestException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 
@@ -38,7 +39,7 @@ final class HttpRequestBody
         try {
             return [json_encode(value: $request->payload, flags: JSON_THROW_ON_ERROR), 'application/json'];
         } catch (\JsonException $exception) {
-            throw RequestException::payloadNotJson($exception);
+            throw PayloadNotEncodableException::payloadNotJson($exception);
         }
     }
 }

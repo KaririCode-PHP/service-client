@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\ValueObject;
 
+use KaririCode\ServiceClient\Exception\InvalidConfigurationException;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 
 // ── Value Object: Backoff ────────────────────────────────────────────
@@ -46,10 +47,10 @@ final readonly class Backoff
         public float $jitter = 0.5,
     ) {
         match (true) {
-            $baseDelayMs < 0 => throw ConfigurationException::backoffBaseDelayNegative(),
-            $multiplier < 1.0 => throw ConfigurationException::backoffMultiplierBelowOne(),
-            $maxDelayMs < $baseDelayMs => throw ConfigurationException::backoffMaximumBelowBase(),
-            $jitter < 0.0 || $jitter > 1.0 => throw ConfigurationException::backoffJitterOutOfRange(),
+            $baseDelayMs < 0 => throw InvalidConfigurationException::backoffBaseDelayNegative(),
+            $multiplier < 1.0 => throw InvalidConfigurationException::backoffMultiplierBelowOne(),
+            $maxDelayMs < $baseDelayMs => throw InvalidConfigurationException::backoffMaximumBelowBase(),
+            $jitter < 0.0 || $jitter > 1.0 => throw InvalidConfigurationException::backoffJitterOutOfRange(),
             default => null,
         };
     }

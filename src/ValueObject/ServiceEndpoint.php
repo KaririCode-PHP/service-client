@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\ValueObject;
 
+use KaririCode\ServiceClient\Exception\InvalidEndpointException;
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 
@@ -57,15 +58,15 @@ final readonly class ServiceEndpoint
         public array $metadata = [],
     ) {
         if (filter_var($host, FILTER_VALIDATE_IP) === false && filter_var(value: $host, filter: FILTER_VALIDATE_DOMAIN, options: FILTER_FLAG_HOSTNAME) === false) {
-            throw ConfigurationException::endpointHostInvalid();
+            throw InvalidEndpointException::endpointHostInvalid();
         }
 
         if ($port < 1 || $port > 65535) {
-            throw ConfigurationException::endpointPortOutOfRange();
+            throw InvalidEndpointException::endpointPortOutOfRange();
         }
 
         if (preg_match(self::BASE_PATH, $basePath) !== 1) {
-            throw ConfigurationException::endpointBasePathInvalid();
+            throw InvalidEndpointException::endpointBasePathInvalid();
         }
     }
 

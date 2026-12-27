@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\ValueObject;
 
+use KaririCode\ServiceClient\Exception\InvalidHeaderException;
+use KaririCode\ServiceClient\Exception\InvalidConfigurationException;
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\Exception\RequestException;
@@ -69,16 +71,16 @@ final readonly class ServiceRequest
     ) {
         foreach ($headers as $name => $value) {
             if (preg_match(self::HEADER_NAME, strval($name)) !== 1) {
-                throw RequestException::headerNameNotAToken();
+                throw InvalidHeaderException::headerNameNotAToken();
             }
 
             if (preg_match(self::HEADER_VALUE, $value) !== 1) {
-                throw RequestException::headerValueHasControlCharacters(strval($name));
+                throw InvalidHeaderException::headerValueHasControlCharacters(strval($name));
             }
         }
 
         if ($timeoutSeconds !== null && (!($timeoutSeconds > 0.0 && $timeoutSeconds < INF))) {
-            throw ConfigurationException::requestTimeoutNotPositive();
+            throw InvalidConfigurationException::requestTimeoutNotPositive();
         }
     }
 

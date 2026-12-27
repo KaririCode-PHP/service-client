@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Tests\Unit\Core\Transport;
 
+use KaririCode\ServiceClient\Exception\TimeoutException;
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ResponseException;
 use KaririCode\ServiceClient\Exception\TransportException;
@@ -217,7 +218,7 @@ final class DelegatingTransportsTest extends TestCase
     #[Test]
     public function aPackageExceptionFromTheInvokerPassesUnchanged(): void
     {
-        $failure = TransportException::timeout('users', 1.0);
+        $failure = TimeoutException::timeout('users', 1.0);
 
         try {
             new GrpcTransport(static fn(): never => throw $failure)->send($this->rpc());

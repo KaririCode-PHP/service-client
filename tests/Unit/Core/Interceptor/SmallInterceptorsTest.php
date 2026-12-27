@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Tests\Unit\Core\Interceptor;
 
+use KaririCode\ServiceClient\Exception\TimeoutException;
 use KaririCode\Exception\ExceptionCode;
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
@@ -142,7 +143,7 @@ final class SmallInterceptorsTest extends TestCase
     public function loggingRecordsAFailedCallAndRethrows(): void
     {
         $entries = [];
-        $failure = TransportException::timeout('payments', 1.0);
+        $failure = TimeoutException::timeout('payments', 1.0);
         $logging = new LoggingInterceptor(static function (string $message, array $context) use (&$entries): void {
             $entries[] = [$message, $context];
         });
@@ -171,23 +172,23 @@ final class SmallInterceptorsTest extends TestCase
 
     #[Test]
     #[Group('fail-closed')]
-    public function unaryFailureDiagnosticsNeverIncludeLegacyExceptionText(): void
+    public function unaryFailureDiagnosticsNeverIncludeComponentExceptionText(): void
     {
-        $this->assertFailureDiagnosticIsSafe(new TransportException(ScCode::Timeout, 'synthetic private failure material'), 'SC_6411');
+        $this->assertFailureDiagnosticIsSafe(TimeoutException::timeout('synthetic private failure material', 1.0), 'SC_6411');
     }
 
     #[Test]
     #[Group('fail-closed')]
     public function unaryDiagnosticsDoNotInventServiceCodesForOtherCodeBlocks(): void
     {
-        $this->assertFailureDiagnosticIsSafe(new TransportException(ExceptionCode::InvalidPrefix, 'synthetic private failure material'), 'external_failure');
+        $this->assertFailureDiagnosticIsSafe(new class (ExceptionCode::InvalidPrefix, 'synthetic private failure material') extends \KaririCode\Exception\RuntimeException implements TransportException {}, 'external_failure');
     }
 
     #[Test]
     #[Group('fail-closed')]
     public function aLoggerFailureCannotReplaceTheOriginalUnaryFailure(): void
     {
-        $failure = TransportException::timeout('payments', 1.0);
+        $failure = TimeoutException::timeout('payments', 1.0);
         $logging = new LoggingInterceptor(static function (): void {
             throw new \RuntimeException('logger unavailable');
         });

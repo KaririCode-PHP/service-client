@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Contract;
 
+use KaririCode\ServiceClient\Exception\ServiceNotFoundException;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
 
@@ -17,7 +18,7 @@ use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
  * live: a static map, environment variables, DNS, a service registry.
  *
  * Preconditions: resolve() of a name has() rejects throws
- * ConfigurationException::serviceNotFound().
+ * ServiceNotFoundException::serviceNotFound().
  *
  * Thread-safety: implementations that cache or refresh endpoints keep
  * that state per instance.

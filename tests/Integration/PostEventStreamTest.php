@@ -15,6 +15,7 @@ use KaririCode\ServiceClient\Core\TransportRegistry;
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\Exception\RequestException;
+use KaririCode\ServiceClient\Exception\StreamRejectedException;
 use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
@@ -251,7 +252,7 @@ final class PostEventStreamTest extends TestCase
         try {
             iterator_to_array($this->client()->stream(ServiceRequest::ssePost('provider', '/sse-post-once?status=503&key=' . $key, [])));
             self::fail('A non-successful opening must be refused.');
-        } catch (TransportException $exception) {
+        } catch (StreamRejectedException $exception) {
             self::assertSame(503, $exception->status);
             self::assertSame('1', file_get_contents($file));
         } finally {

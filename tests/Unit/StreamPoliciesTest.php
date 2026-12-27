@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Tests\Unit;
 
+use KaririCode\ServiceClient\Exception\TimeoutException;
 use KaririCode\ServiceClient\Core\Interceptor\AuthInterceptor;
 use KaririCode\ServiceClient\Core\Interceptor\LoggingInterceptor;
 use KaririCode\ServiceClient\Core\Interceptor\TimeoutInterceptor;
@@ -121,7 +122,7 @@ final class StreamPoliciesTest extends TestCase
     public function aLateFailureIsNotReplayedOrMaskedByLogging(): void
     {
         $breaker = new FakeCircuitBreaker();
-        $failure = TransportException::timeout('fixture', 1.0);
+        $failure = TimeoutException::timeout('fixture', 1.0);
         $pipeline = new InterceptorPipeline(streamInterceptors: [
             new LoggingInterceptor(static function (): void {
                 throw new \RuntimeException('logger failed');

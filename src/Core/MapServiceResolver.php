@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Core;
 
+use KaririCode\ServiceClient\Exception\ServiceNotFoundException;
 use KaririCode\ServiceClient\Contract\ServiceResolver;
-use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
 
 // ── Core: MapServiceResolver ─────────────────────────────────────────
@@ -48,7 +48,7 @@ final class MapServiceResolver implements ServiceResolver
     #[\Override]
     public function resolve(string $serviceName): ServiceEndpoint
     {
-        return $this->services[$serviceName] ?? throw ConfigurationException::serviceNotFound($serviceName);
+        return $this->services[$serviceName] ?? throw ServiceNotFoundException::serviceNotFound($serviceName);
     }
 
     #[\Override]

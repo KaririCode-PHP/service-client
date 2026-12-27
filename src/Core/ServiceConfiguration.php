@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Core;
 
+use KaririCode\ServiceClient\Exception\InvalidConfigurationException;
 use KaririCode\ServiceClient\Contract\Interceptor;
 use KaririCode\ServiceClient\Contract\StreamInterceptor;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
@@ -53,7 +54,7 @@ final readonly class ServiceConfiguration
         public ?float $defaultTimeoutSeconds = null,
     ) {
         if ($defaultTimeoutSeconds !== null && (!($defaultTimeoutSeconds > 0.0 && $defaultTimeoutSeconds < INF))) {
-            throw ConfigurationException::defaultTimeoutNotPositive('ServiceConfiguration');
+            throw InvalidConfigurationException::defaultTimeoutNotPositive('ServiceConfiguration');
         }
     }
 }

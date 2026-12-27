@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Core;
 
+use KaririCode\ServiceClient\Exception\ConnectionFailedException;
 use KaririCode\ServiceClient\Contract\Channel;
 use KaririCode\ServiceClient\Contract\ServiceResolver;
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ServiceClientException;
-use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\ValueObject\CallResult;
 use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
@@ -107,7 +107,7 @@ final readonly class ServiceClient
             return new ServiceResponse(statusCode: 101, body: null, metadata: ['channel_open' => true]);
         });
 
-        return $channel ?? throw TransportException::channelNotOpened($request->service);
+        return $channel ?? throw ConnectionFailedException::channelNotOpened($request->service);
     }
 
     /**

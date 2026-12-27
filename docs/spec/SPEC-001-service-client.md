@@ -1,6 +1,6 @@
 # SPEC-001: KaririCode\ServiceClient
 
-- **Release target:** 5.2.0
+- **Release alternative:** 6.0.0 (unapproved)
 - **Declared standards:** KaririCode Specification 4.8.1; ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2
 - **Candidate review:** Specification 4.10.3; no updated declaration or admission claim.
 - **Error code block:** SC 6400–6499 (ADR-006)
@@ -91,7 +91,7 @@ pipeline. Unary and stream interceptors are separate lists.
 
 ### 7.1 Bounded POST event-stream target (ADR-013)
 
-Status: accepted on 2026-12-26 and implemented for the 5.2.0 target. The
+Status: accepted on 2026-12-26 and implemented in the preceding POST target and retained here. The
 verified signed tag and admitted revision establish release availability.
 
 - **SC-POST-01:** `ServiceRequest::ssePost(service: ..., path: ..., payload: ...)`
@@ -127,23 +127,23 @@ All applicable KaririCode gates remain mandatory before release.
 
 | Code | Class | Family | Meaning |
 |---|---|---|---|
-| 6401 | ConfigurationException | Configuration | service not registered |
-| 6402 | ConfigurationException | Configuration | no transport of the pattern supports the protocol |
-| 6410 | TransportException | Runtime | connection failed |
-| 6411 | TransportException | Runtime | timeout |
-| 6420 | TransportException | Runtime | transport error |
-| 6421 | TransportException | Runtime | stream rejected (status) |
-| 6422 | TransportException | Runtime | response too large |
+| 6401 | ServiceNotFoundException | Configuration | service not registered |
+| 6402 | TransportNotFoundException | Configuration | no transport of the pattern supports the protocol |
+| 6410 | ConnectionFailedException | Runtime | connection failed |
+| 6411 | TimeoutException | Runtime | timeout |
+| 6420 | TransportErrorException | Runtime | transport error |
+| 6421 | StreamRejectedException | Runtime | stream rejected (status) |
+| 6422 | ResponseTooLargeException | Runtime | response too large |
 | 6423 | UpstreamErrorException | Runtime | a 5xx carried through a contract circuit breaker |
-| 6430 | ResponseException | Runtime, and Protocol until 5.0.0 (ADR-011) | body not valid JSON |
-| 6431 | RequestException | Validation | payload JSON cannot encode |
+| 6430 | ResponseException | Runtime (ADR-011) | body not valid JSON |
+| 6431 | PayloadNotEncodableException | Validation | payload JSON cannot encode |
 | 6440 | CircuitOpenException | Runtime (CallNotPermittedException) | circuit open, with Retry-After |
-| 6460 | TransportException | Runtime | channel closed |
-| 6470 | RequestException | Validation | invalid header |
-| 6471 | RequestException | Validation | invalid method |
-| 6472 | RequestException | Validation | invalid path |
-| 6490 | ConfigurationException | Configuration | setting out of range |
-| 6491 | ConfigurationException | Configuration | invalid endpoint |
+| 6460 | ChannelClosedException | Runtime | channel closed |
+| 6470 | InvalidHeaderException | Validation | invalid header |
+| 6471 | InvalidMethodException | Validation | invalid method |
+| 6472 | InvalidPathException | Validation | invalid path |
+| 6490 | InvalidConfigurationException | Configuration | setting out of range |
+| 6491 | InvalidEndpointException | Configuration | invalid endpoint |
 
 Messages start with `[SC_<code>]` and carry no header value, payload,
 body or URL, no rejected port, method or header name, and no message of
@@ -153,7 +153,7 @@ reads the typed properties (`$service`, `$protocol`, `$pattern`,
 `$component`, `$header`, `$seconds`, `$status`, `$limit`).
 `invalidConfiguration()`, `invalidEndpoint()`, `connectionFailed()`,
 `transportError()`, `invalidHeader()`, `invalidMethod()`,
-`payloadNotEncodable()` and `notDecodable()` are deprecated until 6.0.0.
+`payloadNotEncodable()` and `notDecodable()` are removed in this alternative. Group interfaces remain catch-only; each concrete exception carries one code.
 
 ## 9. Resilience
 

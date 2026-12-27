@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Core\Interceptor;
 
+use KaririCode\ServiceClient\Exception\InvalidConfigurationException;
 use KaririCode\Exception\Category;
 use KaririCode\ServiceClient\Contract\Interceptor;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
-use KaririCode\ServiceClient\Exception\ScCode;
+use KaririCode\ServiceClient\Exception\ConnectionFailedException;
+use KaririCode\ServiceClient\Exception\TimeoutException;
 use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\ValueObject\Backoff;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
@@ -64,7 +66,6 @@ final readonly class RetryInterceptor implements Interceptor
     private const array IDEMPOTENT_METHODS = ['GET', 'HEAD', 'PUT', 'DELETE', 'OPTIONS', 'TRACE', 'QUERY'];
 
     /** Transport failures repeated when the request is safe to repeat. */
-    private const array RETRYABLE_FAILURES = [ScCode::ConnectionFailed, ScCode::Timeout];
 
     /** The IMF-fixdate of an HTTP-date, always in GMT (RFC 9110 §5.6.7); PHP 8.5 deprecates DATE_RFC7231. */
     private const string IMF_FIXDATE = 'D, d M Y H:i:s \G\M\T';
@@ -80,7 +81,7 @@ final readonly class RetryInterceptor implements Interceptor
         private ?\Closure $sleep = null,
     ) {
         if ($maxAttempts < 1) {
-            throw ConfigurationException::retryAttemptsBelowOne();
+            throw InvalidConfigurationException::retryAttemptsBelowOne();
         }
     }
 
@@ -128,8 +129,8 @@ final readonly class RetryInterceptor implements Interceptor
     {
         try {
             return $next($request);
-        } catch (TransportException $exception) {
-            if ($attempt >= $this->maxAttempts || !$this->repeatable($request) || !in_array(needle: $exception->errorCode, haystack: self::RETRYABLE_FAILURES, strict: true)) {
+        } catch (ConnectionFailedException|TimeoutException $exception) {
+            if ($attempt >= $this->maxAttempts || !$this->repeatable($request)) {
                 throw $exception;
             }
 

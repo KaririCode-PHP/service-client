@@ -23,32 +23,13 @@ use Throwable;
  * only by its named constructors, with a private constructor and one code;
  * no named constructor takes its text, and each one reports the line that
  * called it; no method outside an exception returns one; no name
- * contradicts its declaration. What the package cannot
- * change before its next major release is listed in the constants below,
- * with the decision record that schedules it. The lists are exact: a new
- * deviation fails, and so does a listed one that no longer exists.
+ * contradicts its declaration. Every registered SC code has exactly one
+ * concrete failure owner; no exception-shape compatibility allowance remains.
  */
 #[CoversNothing]
 final class ExceptionShapeTest extends TestCase
 {
     private const string SOURCE = __DIR__ . '/../../src';
-
-    /** Exceptions whose public constructor stays, deprecated, until the next major release. */
-    private const array PUBLIC_CONSTRUCTORS = [
-        // ADR-012: inherited from their kariricode/exception base in 5.0; private in 6.0.0.
-        \KaririCode\ServiceClient\Exception\ConfigurationException::class,
-        \KaririCode\ServiceClient\Exception\RequestException::class,
-        \KaririCode\ServiceClient\Exception\ResponseException::class,
-        \KaririCode\ServiceClient\Exception\TransportException::class,
-    ];
-
-    /** Exceptions that carry several codes until the next major release gives each its own class: class => codes. */
-    private const array SEVERAL_CODES = [
-        // ADR-012: 6.0.0 gives each failure its own class.
-        \KaririCode\ServiceClient\Exception\ConfigurationException::class => [6401, 6402, 6490, 6491],
-        \KaririCode\ServiceClient\Exception\RequestException::class => [6431, 6470, 6471, 6472],
-        \KaririCode\ServiceClient\Exception\TransportException::class => [6410, 6411, 6420, 6421, 6422, 6460],
-    ];
 
     /** Methods outside an exception that return one: adapters that map a caught failure at a boundary (§8.4). */
     private const array ADAPTERS = [];
@@ -83,55 +64,43 @@ final class ExceptionShapeTest extends TestCase
     }
 
     #[Test]
-    public function aConstructorIsPrivateUnlessItIsDeprecatedUntilTheNextMajor(): void
+    public function everyConstructorIsPrivate(): void
     {
-        $public = [];
-
         foreach (self::exceptions() as $type) {
             $constructor = $type->getConstructor();
-            $own = $constructor !== null && $constructor->getDeclaringClass()->getName() === $type->getName();
-
-            if ($own && $constructor->isPrivate()) {
-                continue;
-            }
-
-            // A constructor inherited from the package's own base is deprecated there until the next major release.
-            $public[] = $type->getName();
-            self::assertTrue(str_contains((string) $constructor?->getDocComment(), '@deprecated'), $type->getName() . ': a private constructor, or one deprecated until the next major release');
+            self::assertNotNull($constructor, $type->getName());
+            self::assertSame($type->getName(), $constructor->getDeclaringClass()->getName());
+            self::assertTrue($constructor->isPrivate(), $type->getName());
         }
-
-        self::assertSame(self::sorted(self::PUBLIC_CONSTRUCTORS), self::sorted($public));
     }
 
     #[Test]
-    public function eachExceptionCarriesOneCode(): void
+    public function eachExceptionCarriesOneUniqueRegisteredCode(): void
     {
-        $several = [];
+        $owners = [];
 
         foreach (self::exceptions() as $type) {
             $codes = [];
 
             foreach (self::namedConstructors($type) as $method) {
                 $exception = self::build($method);
-
                 if ($exception !== null) {
                     $codes[] = $exception->getCode();
                 }
             }
 
-            self::assertNotSame([], $codes, $type->getName() . ': no named constructor could be built with sample arguments');
             $codes = array_values(array_unique($codes));
-            sort($codes);
-
-            if (count($codes) > 1) {
-                $several[$type->getName()] = $codes;
-            }
+            self::assertCount(1, $codes, $type->getName());
+            $code = $codes[0];
+            self::assertArrayNotHasKey($code, $owners, $type->getName());
+            $owners[$code] = $type->getName();
         }
 
-        ksort($several);
-        $expected = self::SEVERAL_CODES;
-        ksort($expected);
-        self::assertSame($expected, $several);
+        $actual = array_keys($owners);
+        $registered = array_map(static fn(\KaririCode\ServiceClient\Exception\ScCode $code): int => $code->value, \KaririCode\ServiceClient\Exception\ScCode::cases());
+        sort($actual);
+        sort($registered);
+        self::assertSame($registered, $actual);
     }
 
     #[Test]

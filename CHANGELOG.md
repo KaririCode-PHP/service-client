@@ -6,10 +6,18 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [5.2.0] — 2026-12-27 (release target)
+## 6.0.0 — proposed alternative (unapproved)
 
 This entry identifies the target version. Admission and availability require the
-verified signed v5.2.0 tag of the admitted revision.
+verified signed tag of the admitted revision, after maintainer approval.
+
+### Breaking changes
+
+- Implement the strict exception shape deferred in ADR-012: each concrete
+  exception is final, has a private constructor and carries one stable code.
+  Group names remain catch markers, not construction APIs. Remove deprecated
+  caller-authored message factories and the obsolete dual Protocol/Runtime
+  response family. No previously allocated SC code changes.
 
 ### Added
 
@@ -304,8 +312,7 @@ The first version: a service client with three call patterns, eight
 contracts, five transports, seven interceptors, four bridges and a map
 resolver.
 
-[Unreleased]: https://github.com/KaririCode-PHP/service-client/compare/v5.2.0...HEAD
-[5.2.0]: https://github.com/KaririCode-PHP/service-client/compare/v5.1.1...v5.2.0
+[Unreleased]: https://github.com/KaririCode-PHP/service-client/compare/v5.1.1...HEAD
 [5.1.1]: https://github.com/KaririCode-PHP/service-client/releases/tag/v5.1.1
 [5.1.0]: https://github.com/KaririCode-PHP/service-client/releases/tag/v5.1.0
 [5.0.0]: https://github.com/KaririCode-PHP/service-client/releases/tag/v5.0.0

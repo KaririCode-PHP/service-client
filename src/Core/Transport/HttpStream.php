@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Core\Transport;
 
+use KaririCode\ServiceClient\Exception\TimeoutException;
+use KaririCode\ServiceClient\Exception\InvalidPathException;
+use KaririCode\ServiceClient\Exception\InvalidMethodException;
+use KaririCode\ServiceClient\Exception\InvalidConfigurationException;
+use KaririCode\ServiceClient\Exception\ConnectionFailedException;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\Exception\RequestException;
 use KaririCode\ServiceClient\Exception\TransportException;
@@ -64,7 +69,7 @@ final readonly class HttpStream
     public function open(ServiceRequest $request, string $method, ?string $body, ?float $timeout): array
     {
         if (preg_match(self::METHOD, $method) !== 1) {
-            throw RequestException::methodNotAToken();
+            throw InvalidMethodException::methodNotAToken();
         }
 
         $stream = $this->connect(url: $this->url($request), request: $request, context: $this->context(method: $method, headers: $request->headers, body: $body, timeout: $timeout), timeout: $timeout);
@@ -107,11 +112,11 @@ final readonly class HttpStream
         $path = $request->metadata['path'] ?? '';
 
         if (!is_string($base)) {
-            throw ConfigurationException::requestWithoutEndpoint();
+            throw InvalidConfigurationException::requestWithoutEndpoint();
         }
 
         if (!is_string($path) || preg_match(self::PATH, $path) !== 1) {
-            throw RequestException::invalidPath();
+            throw InvalidPathException::invalidPath();
         }
 
         return rtrim($base, '/') . '/' . ltrim($path, '/');
@@ -183,8 +188,8 @@ final readonly class HttpStream
         // The wrapper reports a timeout as "HTTP request failed": a failure
         // that took the whole timeout is one.
         throw $timeout !== null && ($elapsed >= 0.95 * $timeout || stripos($reason, 'timed out') !== false)
-            ? TransportException::timeout($request->service, $timeout)
-            : TransportException::streamNotOpened(service: $request->service, previous: new \ErrorException($reason));
+            ? TimeoutException::timeout($request->service, $timeout)
+            : ConnectionFailedException::streamNotOpened(service: $request->service, previous: new \ErrorException($reason));
     }
 
     /**

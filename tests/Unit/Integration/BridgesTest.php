@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Tests\Unit\Integration;
 
+use KaririCode\ServiceClient\Exception\ConnectionFailedException;
+use KaririCode\ServiceClient\Exception\TimeoutException;
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\CircuitOpenException;
 use KaririCode\ServiceClient\Exception\TransportException;
@@ -93,7 +95,7 @@ final class BridgesTest extends TestCase
     #[Test]
     public function otherFailuresPassUnchanged(): void
     {
-        $failure = TransportException::connectionFailed('payments', 'refused');
+        $failure = ConnectionFailedException::streamNotOpened('payments', new \RuntimeException('refused'));
         $breaker = new FakeCircuitBreaker();
 
         try {
@@ -175,7 +177,7 @@ final class BridgesTest extends TestCase
     {
         $spans = [];
         $metrics = [];
-        $failure = TransportException::timeout('payments', 2.0);
+        $failure = TimeoutException::timeout('payments', 2.0);
 
         try {
             $this->observability($spans, $metrics)->intercept($this->request(), new RecordingTransport($failure)->send(...));
@@ -217,7 +219,7 @@ final class BridgesTest extends TestCase
 
         $this->expectException(TransportException::class);
 
-        new ObservabilityBridge()->intercept($this->request(), new RecordingTransport(TransportException::timeout('payments', 1.0))->send(...));
+        new ObservabilityBridge()->intercept($this->request(), new RecordingTransport(TimeoutException::timeout('payments', 1.0))->send(...));
     }
 
     private function request(): ServiceRequest

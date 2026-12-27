@@ -43,12 +43,9 @@ final class ArfaConformanceTest extends TestCase
      * Exceptions that carry a second family until the next major release
      * moves them to its base (ADR-011; KaririCode Specification ADR-002).
      */
-    private const array TRANSITIONAL_FAMILIES = [
-        'Exception/ResponseException.php' => [Protocol::class, Runtime::class],
-    ];
 
     /** The concrete exceptions of the package, each built by named constructors only. */
-    private const array EXCEPTIONS = ['CircuitOpenException', 'ConfigurationException', 'RequestException', 'ResponseException', 'TransportException', 'UpstreamErrorException'];
+    private const array EXCEPTIONS = ['ChannelClosedException', 'CircuitOpenException', 'ConnectionFailedException', 'InvalidConfigurationException', 'InvalidEndpointException', 'InvalidHeaderException', 'InvalidMethodException', 'InvalidPathException', 'PayloadNotEncodableException', 'ResponseException', 'ResponseTooLargeException', 'ServiceNotFoundException', 'StreamRejectedException', 'TimeoutException', 'TransportErrorException', 'TransportNotFoundException', 'UpstreamErrorException'];
 
     private const int MARKER_WIDTH = 72;
 
@@ -400,7 +397,7 @@ final class ArfaConformanceTest extends TestCase
 
             ++$checked;
             $families = array_values(array_filter(self::FAMILIES, static fn(string $family): bool => $type->implementsInterface($family)));
-            self::assertSame(self::TRANSITIONAL_FAMILIES[$relative] ?? [$families[0] ?? 'none'], $families, $relative);
+            self::assertCount(1, $families, $relative);
             self::assertTrue($type->implementsInterface(ServiceClientException::class), $relative);
             $parent = $type->getParentClass();
             self::assertNotFalse($parent, $relative);

@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Core\Transport;
 
+use KaririCode\ServiceClient\Exception\TransportErrorException;
+use KaririCode\ServiceClient\Exception\TimeoutException;
+use KaririCode\ServiceClient\Exception\StreamRejectedException;
+use KaririCode\ServiceClient\Exception\ResponseTooLargeException;
+use KaririCode\ServiceClient\Exception\InvalidMethodException;
+use KaririCode\ServiceClient\Exception\InvalidConfigurationException;
 use KaririCode\ServiceClient\Contract\StreamingTransport;
 use KaririCode\ServiceClient\Enum\Protocol;
-use KaririCode\ServiceClient\Exception\ConfigurationException;
-use KaririCode\ServiceClient\Exception\RequestException;
 use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
@@ -60,7 +64,7 @@ final readonly class SseTransport implements StreamingTransport
         private ?int $maxPostResponseBytes = null,
     ) {
         if ($maxPostResponseBytes !== null && ($maxPostResponseBytes < 1 || $maxPostResponseBytes > PHP_INT_MAX - 2)) {
-            throw ConfigurationException::postStreamLimitInvalid();
+            throw InvalidConfigurationException::postStreamLimitInvalid();
         }
     }
 
@@ -75,11 +79,11 @@ final readonly class SseTransport implements StreamingTransport
 
         try {
             if ($status < 200 || $status > 299) {
-                throw TransportException::streamRejected($request->service, $status);
+                throw StreamRejectedException::streamRejected($request->service, $status);
             }
 
             if ($this->contentType($this->http->singletonHeader($stream, 'Content-Type')) !== 'text/event-stream') {
-                throw TransportException::notAnEventStream($request->service);
+                throw TransportErrorException::notAnEventStream($request->service);
             }
 
             foreach ($this->parser->events($limit === null ? $this->lines($stream, $request) : $this->boundedLines(stream: $stream, request: $request, limit: $limit)) as [$type, $data, $id]) {
@@ -104,7 +108,7 @@ final readonly class SseTransport implements StreamingTransport
         }
 
         if ($method !== 'POST' || $this->maxPostResponseBytes === null) {
-            throw RequestException::unsupportedStreamMethod();
+            throw InvalidMethodException::unsupportedStreamMethod();
         }
 
         return $this->maxPostResponseBytes;
@@ -187,7 +191,7 @@ final readonly class SseTransport implements StreamingTransport
         // the configured ceiling itself. Complete long lines are reassembled.
         while (true) {
             if ($remaining < 0 || $remaining > PHP_INT_MAX - 2) {
-                throw TransportException::responseTooLarge($request->service, $limit);
+                throw ResponseTooLargeException::responseTooLarge($request->service, $limit);
             }
 
             $chunk = fgets($stream, min($remaining + 2, self::READ_CHUNK_BYTES + 1));
@@ -196,7 +200,7 @@ final readonly class SseTransport implements StreamingTransport
             }
 
             if (strlen($chunk) > $remaining) {
-                throw TransportException::responseTooLarge($request->service, $limit);
+                throw ResponseTooLargeException::responseTooLarge($request->service, $limit);
             }
 
             $remaining -= strlen($chunk);
@@ -210,7 +214,7 @@ final readonly class SseTransport implements StreamingTransport
 
         $this->assertNoTimeout($stream, $request);
         if (!feof($stream)) {
-            throw TransportException::bodyNotRead($request->service);
+            throw TransportErrorException::bodyNotRead($request->service);
         }
         if ($line !== '') {
             yield $line;
@@ -221,7 +225,7 @@ final readonly class SseTransport implements StreamingTransport
     private function assertNoTimeout($stream, ServiceRequest $request): void
     {
         if (stream_get_meta_data($stream)['timed_out']) {
-            throw TransportException::timeout($request->service, $request->timeoutSeconds ?? (float) ini_get('default_socket_timeout'));
+            throw TimeoutException::timeout($request->service, $request->timeoutSeconds ?? (float) ini_get('default_socket_timeout'));
         }
     }
 }

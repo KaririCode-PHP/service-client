@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Integration;
 
+use KaririCode\ServiceClient\Exception\ChannelClosedException;
 use KaririCode\Contract\Resilience\CallNotPermittedException;
 use KaririCode\Contract\Resilience\CallPermit;
 use KaririCode\Contract\Resilience\ManualCircuitBreaker;
 use KaririCode\ServiceClient\Contract\StreamInterceptor;
 use KaririCode\ServiceClient\Exception\CircuitOpenException;
-use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 
 /**
@@ -66,6 +66,6 @@ final readonly class StreamCircuitBreakerBridge implements StreamInterceptor
             return;
         }
 
-        $this->breaker->recordFailure($permit, $error ?? TransportException::channelClosed($service));
+        $this->breaker->recordFailure($permit, $error ?? ChannelClosedException::channelClosed($service));
     }
 }

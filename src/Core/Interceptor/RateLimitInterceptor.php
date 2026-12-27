@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Core\Interceptor;
 
+use KaririCode\ServiceClient\Exception\InvalidConfigurationException;
 use KaririCode\ServiceClient\Contract\Interceptor;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
@@ -64,7 +65,7 @@ final class RateLimitInterceptor implements Interceptor
         ?\Closure $sleep = null,
     ) {
         if ($maxTokens < 1.0 || $refillRate <= 0.0) {
-            throw ConfigurationException::rateLimitSettingsInvalid();
+            throw InvalidConfigurationException::rateLimitSettingsInvalid();
         }
 
         $this->clock = $clock ?? static fn(): float => (float) hrtime(true) / 1e9;
