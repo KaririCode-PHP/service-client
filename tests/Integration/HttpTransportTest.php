@@ -174,6 +174,32 @@ final class HttpTransportTest extends TestCase
         self::assertSame('{"query":"{ ping }","variables":null}', $response->body['body']);
     }
 
+    #[Test]
+    #[Group('fail-closed')]
+    public function rejectsAnUntrustedTlsPeer(): void
+    {
+        $server = proc_open(
+            command: [PHP_BINARY, dirname(__DIR__) . '/Fixture/tls-untrusted.php'],
+            descriptor_spec: [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']],
+            pipes: $pipes,
+        );
+        self::assertIsResource($server);
+        try {
+            self::assertIsResource($pipes[1]);
+            stream_set_timeout($pipes[1], 5);
+            $address = fgets($pipes[1]);
+            self::assertIsString($address);
+            self::assertMatchesRegularExpression('/\A127\.0\.0\.1:[1-9][0-9]*\s*\z/', $address);
+            $request = ServiceRequest::http('svc', 'GET', '/')->withMetadata(['_endpoint' => 'https://' . trim($address)]);
+            $this->expectException(TransportException::class);
+            $this->expectExceptionCode(6410);
+            new HttpTransport(defaultTimeoutSeconds: 3.0)->send($request);
+        } finally {
+            fclose($pipes[1]);
+            self::assertSame(0, proc_close($server));
+        }
+    }
+
     private function send(ServiceRequest $request): ServiceResponse
     {
         return new HttpTransport(defaultTimeoutSeconds: 5.0)->send($request);

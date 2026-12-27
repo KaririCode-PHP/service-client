@@ -72,9 +72,9 @@ application; the threat model above gives the reasoning. Requirement texts:
 |---|---|---|---|---|
 | V1.3.3 data for a dangerous context | 2 | header names must be tokens and values free of control characters; methods must be tokens and paths free of spaces and controls, all before connecting (6470–6472) | validate what goes into header values | `ServiceRequestTest::rejectsHeadersThatCouldInjectALine`, `AuthInterceptorTest::aCredentialWithALineBreakIsRejectedWithoutBeingEchoed`, `aMethodThatIsNotATokenIsRejectedBeforeConnecting`, `aPathWithControlCharactersOrSpacesIsRejected` |
 | V12.3.1, V12.3.3 encrypted outbound connections | 2 | endpoints default to TLS | leave `tls: true` on every endpoint | `ServiceEndpoint` |
-| V12.3.2 certificate validation | 2 | the stream context sets `verify_peer` and `verify_peer_name` | keep verification on in php.ini | `HttpStream` (stream context) |
+| V12.3.2 certificate validation | 2 | the stream context sets `verify_peer` and `verify_peer_name` | keep verification on in php.ini | `HttpTransportTest::rejectsAnUntrustedTlsPeer` (real loopback TLS) |
 | V13.2.1 authenticated backend calls | 2 | `AuthInterceptor` adds credentials per service, from a `CredentialProvider` or `TokenSource` | register it per service, never globally | `fromProviderAsksForTheEndpointsCredentials` |
-| V13.2.4 outbound allowlist | 2 | requests go to the endpoints the configuration or resolver names; `ServiceEndpoint` accepts host names, IP addresses, ports 1–65535 and plain base paths, and a request path is always joined after a `/`, so it cannot change the authority | build endpoints from configuration, never from request data | `aRequestWithoutAnEndpointMustGoThroughTheClient`, `ServiceEndpoint` |
+| V13.2.4 outbound allowlist | 2 | requests go to the endpoints the configuration or resolver names; `ServiceEndpoint` accepts host names, IP addresses, ports 1–65535 and plain base paths, and a request path is always joined after a `/`, so it cannot change the authority | build endpoints from configuration, never from request data | `aRequestWithoutAnEndpointMustGoThroughTheClient`, `ServiceClientTest::hostEndpointOverridesCallerSuppliedTransportMetadata`, `ServiceEndpointTest` |
 | V15.2.2 resource-demanding functionality | 2 | unary HTTP uses a read timeout (30 s by default) and refuses bodies over `maxResponseBytes` (16 MiB); ADR-013 requires a host-selected raw-byte ceiling for explicit POST streams; GET streams retain their legacy lifetime semantics | idle timeout inputs must be finite and positive; an idle read timeout is not an end-to-end deadline; choose a practical body/POST byte ceiling and independently supervise time and cancellation | `aSlowAnswerTimesOut`, `aBodyThatStallsTimesOut`, `aBodyOverTheLimitIsRefused`; draft POST controls `PostEventStreamTest::exactRawByteBudgetIncludesCommentsAndFraming` and `postStreamIdleTimeoutDoesNotAdmitASecondEvent`, `FiniteIdleTimeoutTest` |
 | V15.3.2 redirects | 2 | redirects are returned, not followed (`follow_location` 0), so credentials never travel to another origin | follow a redirect only after checking its target | `Integration\HttpTransportTest::aRedirectIsReturnedNotFollowed` |
 | V16.2.5 sensitive data in logs | 2 | messages name services, valid header names and statuses, never header values, payloads, bodies, URLs or a rejected value, and the reasons of PHP's JSON functions and stream wrapper stay in the previous exception (ADR-012); `LoggingInterceptor` logs no headers or bodies; tokens, keys and passwords are `#[\SensitiveParameter]` | do not log request headers, payloads or response bodies | `aRefusedConnectionChainsTheCauseButNotTheUrl`, `secretsStayOutOfStackTraces`, `jsonRejectsAnInvalidBodyWithoutRepeatingIt` |
@@ -106,6 +106,33 @@ No secrets are committed: `kcode secret:scan` and its self-test run in CI.
   PHAR checksum and its pinned build-attestation bundle; it pins every action by its full commit SHA and runs
   the dependency review on pull requests.
 - Release tags are created by the maintainer (Spec V4.3.3 §32).
+
+## Dependency vulnerability and update remediation
+
+The maintainer approved these risk-based targets for third-party component
+vulnerabilities and dependency maintenance:
+
+| Severity | Remediation target (calendar days) |
+|---|---|
+| Critical or actively exploited | Immediate triage; remediation within 7 days |
+| High | 30 days |
+| Medium | 90 days |
+| Low | 180 days |
+
+The owner records the affected version, discovery date, severity and risk,
+mitigation, remediation plan, and expiry for any time-limited exception.
+An exception requires explicit owner approval, compensating controls and a
+review before expiry; it cannot waive a mandatory release gate. Dependency
+versions and updates are reviewed against these targets through both locked
+dependency audits and the candidate admission record. The stricter applicable
+release policy and Specification §24.6 vulnerability handling take precedence;
+no blocking G6 finding is waived by an unexpired remediation target.
+
+This policy serves ASVS V15.1.1 and V15.2.1. The ordinary and unified Composer
+audits provide advisory evidence, not automatic evidence that every remediation
+deadline has been met. Record any outstanding advisory and its owner-governed
+deadline; unresolved mandatory-gate findings or incomplete reports still deny
+admission.
 
 ## POST event-stream candidate limits
 

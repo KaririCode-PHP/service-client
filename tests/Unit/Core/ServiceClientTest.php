@@ -27,6 +27,7 @@ use KaririCode\ServiceClient\ValueObject\Backoff;
 use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -54,6 +55,28 @@ final class ServiceClientTest extends TestCase
         self::assertTrue($sent->metadata['_tls']);
         self::assertSame('/charges', $sent->metadata['path']);
         self::assertNull($sent->timeoutSeconds);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function hostEndpointOverridesCallerSuppliedTransportMetadata(): void
+    {
+        $transport = RecordingTransport::answering(200, 'ok');
+        $endpoint = new ServiceEndpoint(host: 'trusted.internal', port: 8443, protocol: Protocol::Http);
+        $request = ServiceRequest::http('payments', 'GET', '/charges')->withMetadata([
+            '_endpoint' => 'http://untrusted.invalid',
+            '_host' => 'untrusted.invalid',
+            '_port' => 80,
+            '_tls' => false,
+        ]);
+
+        $this->client($transport, $endpoint)->call($request);
+
+        $sent = $transport->last()->metadata;
+        self::assertSame('https://trusted.internal:8443', $sent['_endpoint']);
+        self::assertSame('trusted.internal', $sent['_host']);
+        self::assertSame(8443, $sent['_port']);
+        self::assertTrue($sent['_tls']);
     }
 
     #[Test]
