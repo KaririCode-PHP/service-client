@@ -14,6 +14,7 @@ use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -39,6 +40,7 @@ final class AuthInterceptorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aBearerClosureMustReturnAString(): void
     {
         $this->expectException(ConfigurationException::class);
@@ -67,6 +69,7 @@ final class AuthInterceptorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aBasicUserNameCannotHoldAColon(): void
     {
         $this->expectException(ConfigurationException::class);
@@ -135,6 +138,7 @@ final class AuthInterceptorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function staticCredentialsDoNotRetryA401(): void
     {
         $transport = RecordingTransport::answering(401);
@@ -156,6 +160,7 @@ final class AuthInterceptorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aProviderMustReturnHeaderNamesMappedToStrings(): void
     {
         foreach ([static fn(): string => 'Authorization: x', static fn(): array => ['X-Count' => 3], static fn(): array => ['no-name']] as $provider) {
@@ -169,6 +174,7 @@ final class AuthInterceptorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aCredentialWithALineBreakIsRejectedWithoutBeingEchoed(): void
     {
         try {

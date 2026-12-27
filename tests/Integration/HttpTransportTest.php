@@ -10,6 +10,7 @@ use KaririCode\ServiceClient\Core\Transport\GraphqlTransport;
 use KaririCode\ServiceClient\Core\Transport\HttpTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -90,6 +91,7 @@ final class HttpTransportTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aRedirectIsReturnedNotFollowed(): void
     {
         $response = $this->send($this->request(path: '/redirect')->withHeaders(['Authorization' => 'Bearer secret']));
@@ -113,6 +115,7 @@ final class HttpTransportTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aBodyOverTheLimitIsRefused(): void
     {
         $this->expectException(TransportException::class);
@@ -123,6 +126,7 @@ final class HttpTransportTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aSlowAnswerTimesOut(): void
     {
         $start = hrtime(true);
@@ -139,6 +143,7 @@ final class HttpTransportTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aBodyThatStallsTimesOut(): void
     {
         $this->expectException(TransportException::class);

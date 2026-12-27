@@ -9,6 +9,7 @@ use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\Exception\RequestException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -135,6 +136,7 @@ final class ServiceRequestTest extends TestCase
     /** @param array<string, string> $headers */
     #[DataProvider('invalidHeaders')]
     #[Test]
+    #[Group('fail-closed')]
     public function rejectsHeadersThatCouldInjectALine(array $headers): void
     {
         try {
@@ -148,6 +150,7 @@ final class ServiceRequestTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function withHeadersValidatesToo(): void
     {
         $this->expectException(RequestException::class);
@@ -166,6 +169,7 @@ final class ServiceRequestTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aTimeoutMustBePositive(): void
     {
         foreach ([0.0, -1.0] as $timeout) {

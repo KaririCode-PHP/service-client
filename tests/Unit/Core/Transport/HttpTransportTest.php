@@ -11,6 +11,7 @@ use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\Core\Transport\HttpTransport;
 use KaririCode\ServiceClient\Core\Transport\SseTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -22,6 +23,7 @@ use PHPUnit\Framework\TestCase;
 final class HttpTransportTest extends TestCase
 {
     #[Test]
+    #[Group('fail-closed')]
     public function aMethodThatIsNotATokenIsRejectedBeforeConnecting(): void
     {
         try {
@@ -34,6 +36,7 @@ final class HttpTransportTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aPathWithControlCharactersOrSpacesIsRejected(): void
     {
         foreach (["/a\r\nX-Admin: 1", '/a b', "/a\0", 42] as $path) {
@@ -48,6 +51,7 @@ final class HttpTransportTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aRequestWithoutAnEndpointMustGoThroughTheClient(): void
     {
         $this->expectException(ConfigurationException::class);
@@ -99,6 +103,7 @@ final class HttpTransportTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function theSettingsMustBePositive(): void
     {
         foreach ([[0.0, 1], [1.0, 0]] as [$timeout, $limit]) {

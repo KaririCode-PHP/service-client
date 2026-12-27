@@ -13,6 +13,7 @@ use KaririCode\ServiceClient\ValueObject\Backoff;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -113,6 +114,7 @@ final class RetryInterceptorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aTimeoutOfAPostIsNotRepeated(): void
     {
         $failure = TransportException::timeout('payments', 2.0);
@@ -128,6 +130,7 @@ final class RetryInterceptorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function otherTransportFailuresAreNotRepeated(): void
     {
         $failure = TransportException::transportError('svc', 'no gRPC invoker is configured');
@@ -143,6 +146,7 @@ final class RetryInterceptorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function otherExceptionsPassThroughAtOnce(): void
     {
         $failure = RequestException::invalidPath();

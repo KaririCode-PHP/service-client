@@ -20,6 +20,7 @@ use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -58,6 +59,7 @@ final class PostEventStreamTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function disabledPostCannotSilentlyReachTheServerAsGet(): void
     {
         $this->expectException(RequestException::class);
@@ -66,6 +68,7 @@ final class PostEventStreamTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function malformedJsonCannotBeSent(): void
     {
         $this->expectException(RequestException::class);
@@ -74,6 +77,7 @@ final class PostEventStreamTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function unsupportedMethodCannotBeDowngradedToGet(): void
     {
         $request = new ServiceRequest(service: 'provider', method: 'DELETE', protocol: Protocol::Sse, metadata: ['path' => '/sse-inspect']);
@@ -93,6 +97,7 @@ final class PostEventStreamTest extends TestCase
 
     #[Test]
     #[DataProvider('invalidLimits')]
+    #[Group('fail-closed')]
     public function rejectsInvalidByteBudgets(int $limit): void
     {
         $this->expectException(ConfigurationException::class);
@@ -134,6 +139,7 @@ final class PostEventStreamTest extends TestCase
 
     #[Test]
     #[DataProvider('oversizedResponses')]
+    #[Group('fail-closed')]
     public function rejectsOversizedStreamBeforeAnIncompleteEventCanEscape(string $path, int $limit): void
     {
         $events = $this->client($limit)->stream(ServiceRequest::ssePost('provider', $path, []));
@@ -155,6 +161,7 @@ final class PostEventStreamTest extends TestCase
 
     #[Test]
     #[DataProvider('invalidMediaTypes')]
+    #[Group('fail-closed')]
     public function rejectsPseudoOrAmbiguousMediaType(string $path): void
     {
         $this->expectException(TransportException::class);
@@ -179,6 +186,7 @@ final class PostEventStreamTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function completedEventsRemainDistinctFromAnOverLimitFollowingEvent(): void
     {
         $limit = strlen("event: price\ndata: 1\n\n");
@@ -191,6 +199,7 @@ final class PostEventStreamTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function postStreamIdleTimeoutDoesNotAdmitASecondEvent(): void
     {
         $received = [];
@@ -206,6 +215,7 @@ final class PostEventStreamTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function redirectDoesNotFollow(): void
     {
         $this->expectException(TransportException::class);
@@ -232,6 +242,7 @@ final class PostEventStreamTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function serviceUnavailableDoesNotEnterUnaryRetry(): void
     {
         $key = bin2hex(random_bytes(8));
