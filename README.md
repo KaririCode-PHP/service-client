@@ -153,7 +153,7 @@ service's; each wraps the rest of the chain.
 | `TracingInterceptor` | Sends a W3C `traceparent` and reports the trace ID |
 | `RateLimitInterceptor` | A token bucket in the process; waits for a token |
 | `TimeoutInterceptor` | Gives requests without a timeout a default one |
-| `LoggingInterceptor` | Logs service, method, protocol, status or error, and duration; never headers, bodies or URLs |
+| `LoggingInterceptor` | Logs service, method, protocol, status or stable error token, and duration; never exception messages, headers, bodies or URLs |
 
 Retry delays come from a `Backoff` value: `baseDelayMs × multiplier^(n−1)`,
 capped at `maxDelayMs`, less a random share of up to `jitter` of it.

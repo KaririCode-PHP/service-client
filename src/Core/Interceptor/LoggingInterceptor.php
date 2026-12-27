@@ -6,6 +6,8 @@ namespace KaririCode\ServiceClient\Core\Interceptor;
 
 use KaririCode\ServiceClient\Contract\Interceptor;
 use KaririCode\ServiceClient\Contract\StreamInterceptor;
+use KaririCode\ServiceClient\Exception\ScCode;
+use KaririCode\ServiceClient\Exception\ServiceClientException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
@@ -16,9 +18,10 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 /**
  * Logs each call through a closure with the signature of PSR-3's info():
  * a message and a context with the service, method, protocol, status (or
- * the error message) and duration. Nothing that may carry a secret is
- * logged: no headers, payloads, bodies or URLs, and the package's
- * exception messages leave them out too.
+ * a stable failure code) and duration. Exceptions may carry arbitrary
+ * sensitive text, including from custom transports and legacy constructors;
+ * no exception message, header, payload, body or URL is logged. The optional
+ * diagnostic callback cannot replace the result or the original failure.
  *
  * Preconditions: none.
  *
@@ -50,12 +53,12 @@ final readonly class LoggingInterceptor implements Interceptor, StreamIntercepto
         try {
             $response = $next($request);
         } catch (\Throwable $exception) {
-            ($this->logger)('ServiceClient call failed', [...$context, 'error' => $exception->getMessage(), 'duration_ms' => $this->elapsed($start)]);
+            $this->report('ServiceClient call failed', [...$context, 'error' => $this->failureCode($exception), 'duration_ms' => $this->elapsed($start)]);
 
             throw $exception;
         }
 
-        ($this->logger)('ServiceClient call completed', [...$context, 'status' => $response->statusCode, 'duration_ms' => $this->elapsed($start)]);
+        $this->report('ServiceClient call completed', [...$context, 'status' => $response->statusCode, 'duration_ms' => $this->elapsed($start)]);
 
         return $response;
     }
@@ -74,15 +77,30 @@ final readonly class LoggingInterceptor implements Interceptor, StreamIntercepto
 
             throw $failure;
         } finally {
-            try {
-                ($this->logger)('ServiceClient stream ended', [
-                    'service' => $request->service,
-                    'outcome' => $outcome,
-                    'duration_ms' => $this->elapsed($start),
-                ]);
-            } catch (\Throwable) {
-                // Diagnostics must not replace an upstream failure during cleanup.
-            }
+            $this->report('ServiceClient stream ended', [
+                'service' => $request->service,
+                'outcome' => $outcome,
+                'duration_ms' => $this->elapsed($start),
+            ]);
+        }
+    }
+
+    private function failureCode(\Throwable $failure): string
+    {
+        $code = $failure->getCode();
+
+        return $failure instanceof ServiceClientException && is_int($code) && ScCode::tryFrom($code) !== null
+            ? ScCode::prefix() . '_' . $code
+            : 'external_failure';
+    }
+
+    /** @param array<string, mixed> $context */
+    private function report(string $message, array $context): void
+    {
+        try {
+            ($this->logger)($message, $context);
+        } catch (\Throwable) {
+            // Optional diagnostics are not an execution or admission authority.
         }
     }
 

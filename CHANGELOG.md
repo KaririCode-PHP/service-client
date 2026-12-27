@@ -33,6 +33,9 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Keep optional logging diagnostics independent of execution results. The unary
+  error context reports a stable code token or a generic external-failure token
+  instead of exception text; the original exception is rethrown unchanged.
 - Keep SSE event parsing within the Specification 4.10.1 cognitive complexity budget, preserving last-event-ID validation and lazy delivery.
 - Reject repeated event-stream Content-Type headers before combining header values,
   including malformed quoted parameters spanning two occurrences. Reject non-finite

@@ -38,7 +38,7 @@ use KaririCode\Exception\ErrorCode;
  *     try {
  *         $result = $client->call($request);
  *     } catch (ServiceClientException $e) {
- *         $logger->error($e->getMessage()); // [SC_64xx] …, no secrets
+ *         $logger->error('Service client failure', ['code' => $e->getCode()]);
  *     }
  *
  * References: ADR-006; Spec V4.3.3 §8.4. ARFA 1.3 P5: one catch point,
