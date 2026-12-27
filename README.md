@@ -16,6 +16,12 @@ where it lives, one interceptor pipeline adds retries, circuit breaking,
 credentials, tracing and logging, and the endpoint's protocol picks the
 transport — HTTP, GraphQL, gRPC, Server-Sent Events or WebSocket.
 
+This document describes the 6.0.0 release target, which is not yet admitted.
+At candidate review the latest published tag is
+[5.1.1](https://github.com/KaririCode-PHP/service-client/releases/tag/v5.1.1).
+The 6.x target's availability and conformance depend on admission and its
+verified signed release; see the [current evidence](docs/quality/STRICT-EXCEPTION-6-TARGET.md).
+
 ## Contents
 
 - [Features](#features)
@@ -66,6 +72,10 @@ only) and `kariricode/exception`.
 ```bash
 composer require kariricode/service-client
 ```
+
+This command selects the available published package, not an unadmitted
+candidate. For development against the 6.0.0 candidate, use its reviewed
+source checkout and locked dependencies.
 
 ## Usage
 
@@ -242,6 +252,12 @@ $transports->registerTransport(new GrpcTransport(
 
 ## Limits
 
+- The finite read timeout bounds silence, not total request duration.
+  POST SSE requires an explicit raw-byte ceiling, while legacy GET SSE
+  retains its lifetime semantics. End-to-end deadlines and independent
+  cancellation require caller-side supervision; a stream is never
+  automatically reopened or retried ([ADR-013](docs/adr/ADR-013-bounded-post-event-stream.md)
+  and [POST stream admission boundaries](docs/quality/POST-STREAM-ADMISSION.md)).
 - Retries decide by category: ResourceExhausted (429) and Runtime (503) are repeated for any request, a fault of the server (500, 502), DeadlineExceeded (504) and connection failures only for idempotent methods or requests with an Idempotency-Key; anything else fails at once ([ADR-009](docs/adr/ADR-009-retry-only-what-is-safe-to-repeat.md), [ADR-010](docs/adr/ADR-010-retry-by-category.md)).
 - Tracing sends `traceparent` only: `tracestate` is not propagated ([ADR-007](docs/adr/ADR-007-resilience-and-auth-on-contracts.md)).
 - No interceptor caches responses ([ADR-004](docs/adr/ADR-004-immutable-request-response.md)).
@@ -351,6 +367,7 @@ from the checkout to verify all examples without external services.
 
 - [SPEC-001: KaririCode\ServiceClient](docs/spec/SPEC-001-service-client.md)
 - [Architecture decision records](docs/adr)
+- [Current 6.0.0 candidate quality and migration record](docs/quality/STRICT-EXCEPTION-6-TARGET.md)
 - [Predecessor 5.2.0 candidate quality record](docs/quality/QD-V4103-CANDIDATE.md)
 - [POST stream admission boundaries](docs/quality/POST-STREAM-ADMISSION.md)
 - [QD-V480-COMPLIANCE: kariricode/service-client](docs/quality/QD-V480-COMPLIANCE.md)
