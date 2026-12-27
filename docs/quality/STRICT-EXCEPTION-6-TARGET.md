@@ -123,3 +123,69 @@ checks repeated values separated by an unrelated header; the signed reference
 and original instruction-gate tolerance are unchanged. The admitted auditor
 missed this conditional form, which has been independently reproduced for
 correction at the DevKit owner.
+
+## Current candidate evidence — runtime 6c31989
+
+Runtime commit `6c31989b802d8fce3763ef366b369611b68c82d3`, tree
+`8847766dea6745d84b062647662c73605377c31e`, includes the header fix and
+two focused successor changes. Commit `b994acb9a4109effbf9cd9844b5a04e6d144bd62`
+converted all 59 public API examples to executable fenced PHP; comparison of
+each changed file's PHP tokens, excluding comments and whitespace, found no
+runtime changes. The final runtime candidate also changes the observability
+error attribute to a stable component code or the generic external-failure
+token, consistent with SECURITY.md V16.2.5. It retains callback names,
+invocation order, labels, return values and original exception propagation.
+The two diagnostic regression controls failed before the correction and
+passed afterward (11 assertions). Callback failure handling is unchanged.
+
+| Control | Result | Exact runtime evidence |
+| --- | --- | --- |
+| Quality | PASS | All four DevKit quality tools; 488 tests, 6,028 assertions |
+| Complexity | PASS | 232 methods; zero breaches, existing soft warnings disclosed |
+| Algorithmic audit | PASS | 62 source files; zero findings, zero baseline acceptances |
+| Automated documentation | PASS | Verify, lint and references zero issues; 60 executable examples passed, four pre-existing illustrative blocks not executed |
+| Fail closed | PASS | 75 tests, 187 assertions |
+| Specification checker and secret controls | PASS with declaration warning | Seven checks passed, one historical version warning; secret scan zero findings and self-test passed |
+| Xdebug line coverage | PASS | 785/791 lines (99.24%); domain 714/720 (99.17%) |
+| Xdebug branch coverage | PASS | 799/872 branches (91.63%); domain 744/817 (91.06%); Core subset 554/621 (89.21%) disclosed separately |
+| Mutation | PASS score, historical timeout disclosed | 1,240 mutants; 1,219 direct kills, 20 old escapes, one old Retry timeout; no errors/skips/uncovered; 100% mutation coverage and MSI 98.39%; all 13 new mutants directly killed |
+| Instructions | PASS | OPcache 86,052,419 (+0.22%); JIT 72,890,427 (+0.02%); unchanged signed v5.1.1 reference and 1% tolerance |
+| Remote CI | PASS | [Run 52121734836](https://github.com/KaririCode-PHP/service-client/actions/runs/52121734836): PHP 8.4 gates, dependency review and PHP 8.5 lowest-dependency tests |
+
+Coverage was genuinely collected with PHP 8.4.29 and Xdebug 3.4.5 in
+three disjoint DevKit suite invocations: unit (399 tests, 1,100 assertions),
+integration (50, 130), conformance (39, 4,798). All three passed, and only
+their actual branch/path coverage objects were merged; 62 source files were
+retained. The combined process hit an instrumentation memory limit and then
+a native failure; neither failed execution contributes coverage. Overall
+path coverage is 355/836, separately reported without treating it as branch
+coverage. Psalm's default parallel mode failed to open a local IPC socket;
+the unchanged quality command passed with one allowed CPU.
+
+### Admission disposition
+
+- G1: runtime development checks above pass; exact final hosted unified G6
+  and final evidence verification remain pending.
+- G2: automated documentation checks now execute every public API example;
+  independent human documentation criteria C1–C5 still require disposition.
+- G3: the engineering review covered strict exception ownership, transport
+  bounds, header collection, diagnostic privacy and the regression controls.
+  Independent final review and no-P0 disposition remain open. This record
+  does not represent a separate independent approval.
+- G4/G5: historical package declarations and the strict exception migration
+  remain documented. The current automatic complexity and algorithmic gates
+  pass; complete applicable architecture, rules and antipattern dispositions
+  require independent review. No elevated declaration is asserted.
+- G6: the owner-approved hosted provider configuration must scan the exact
+  final candidate and its evidence must validate. Prior successful scans
+  are not transferable. Existing policy and enforcement remain unchanged.
+- Release: the maintainer approved the strict 6.0.0 target, not a premature
+  release. Signed artifact and exact admitted-tree requirements remain.
+
+The release review found no open issues and three related non-obsolete PRs:
+#15 (bounded POST streaming), #16 (stream policies), and #17 (strict major
+candidate). They form an ancestor chain; none is discarded or silently
+merged outside the final admission process. The 5.2.0 predecessor evidence
+remains historical. The source commit named above is the runtime proof; this
+evidence-record successor changes documentation, so automated gates and
+exact candidate CI and G6 must be refreshed rather than assuming transfer.
