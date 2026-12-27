@@ -1,6 +1,6 @@
 # SPEC-001: KaririCode\ServiceClient
 
-- **Release alternative:** 6.0.0 (unapproved)
+- **Release target:** 6.0.0
 - **Declared standards:** KaririCode Specification 4.8.1; ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2
 - **Candidate review:** Specification 4.10.3; no updated declaration or admission claim.
 - **Error code block:** SC 6400–6499 (ADR-006)
@@ -153,7 +153,7 @@ reads the typed properties (`$service`, `$protocol`, `$pattern`,
 `$component`, `$header`, `$seconds`, `$status`, `$limit`).
 `invalidConfiguration()`, `invalidEndpoint()`, `connectionFailed()`,
 `transportError()`, `invalidHeader()`, `invalidMethod()`,
-`payloadNotEncodable()` and `notDecodable()` are removed in this alternative. Group interfaces remain catch-only; each concrete exception carries one code.
+`payloadNotEncodable()` and `notDecodable()` are removed in this target. Group interfaces remain catch-only; each concrete exception carries one code.
 
 ## 9. Resilience
 

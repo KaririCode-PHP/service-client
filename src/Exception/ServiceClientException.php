@@ -21,7 +21,7 @@ use KaririCode\Exception\ErrorCode;
  * Families: an unknown service or transport and invalid settings are
  * Configuration (the deployment is wrong); connection failures, timeouts,
  * transport errors and open circuits are Runtime (often transient); a
- * response that cannot be decoded is Protocol (the peer broke the
+ * response that cannot be decoded is Runtime (the peer broke the
  * format); a request that cannot be sent as built is Validation. Messages
  * name services, headers and statuses, never header values, payloads or
  * URLs, which may carry credentials.

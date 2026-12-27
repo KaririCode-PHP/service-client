@@ -1,7 +1,7 @@
-# Strict exception shape: proposed 6.0.0 alternative
+# Strict exception shape: 6.0.0 release target
 
-Status: local alternative for owner review, not approved, integrated, released
-or admitted. It starts from the unchanged POST/stream-policy PR #16
+Status: approved by the maintainer on 2026-12-27 for implementation and
+consumer migration. This candidate is not yet integrated, released or admitted. It starts from the unchanged POST/stream-policy PR #16
 candidate `1ac6b0d427e36bacb2b6273d65ed61983139def2`. The 5.2.0 draft
 is preserved. ADR-012 deferred these incompatible changes to the next major.
 Specification 4.10.3 §8.4 and §29.2 require the strict shape now.
@@ -72,4 +72,4 @@ The current remote main trees of AI Platform, Agent, Knowledge, MCP,
 Framework, CLI and Examples and their open PR heads were inventoried.
 Indexed code search returned no manifest matches; that absence is not
 proof of no nested or unindexed consumers. Further downstream migration and
-live integration tests are required before approval.
+live integration tests are required before admission.

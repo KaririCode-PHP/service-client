@@ -173,7 +173,7 @@ new RetryInterceptor(maxAttempts: 4, backoff: new Backoff(baseDelayMs: 100, maxD
 | `SseTransport` | Sse | Fails on a status outside 2xx or a content type other than `text/event-stream`; events carry `event_type` and `last_event_id` |
 | `WebSocketTransport` | WebSocket | Opens channels through your factory (Amp, Ratchet, Swoole) |
 
-The unapproved 6.0.0 alternative includes [ADR-013](docs/adr/ADR-013-bounded-post-event-stream.md):
+The owner-approved 6.0.0 target includes [ADR-013](docs/adr/ADR-013-bounded-post-event-stream.md):
 an explicit `ServiceRequest::ssePost()` requires a transport instantiated with
 a host-selected positive `maxPostResponseBytes`. The POST opening reuses the
 HTTP body and header policy. The byte limit covers framing and comments; the
@@ -239,7 +239,7 @@ handler reads instead of the message: `$service`, `$component`,
 The group names retain their catch behavior but no longer construct failures.
 Use the code-specific class for its typed properties and named constructors.
 The former Protocol classification of malformed responses is removed.
-See the [strict exception migration alternative](docs/quality/STRICT-EXCEPTION-6-TARGET.md).
+See the [strict exception migration](docs/quality/STRICT-EXCEPTION-6-TARGET.md).
 
 `UpstreamErrorException` (6423) only travels inside `CircuitBreakerBridge`.
 

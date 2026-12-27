@@ -6,10 +6,10 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## 6.0.0 — proposed alternative (unapproved)
+## [6.0.0] — 2026-12-27 (release target)
 
 This entry identifies the target version. Admission and availability require the
-verified signed tag of the admitted revision, after maintainer approval.
+verified signed tag of the admitted revision, after independent admission.
 
 ### Breaking changes
 
@@ -312,7 +312,8 @@ The first version: a service client with three call patterns, eight
 contracts, five transports, seven interceptors, four bridges and a map
 resolver.
 
-[Unreleased]: https://github.com/KaririCode-PHP/service-client/compare/v5.1.1...HEAD
+[Unreleased]: https://github.com/KaririCode-PHP/service-client/compare/v6.0.0...HEAD
+[6.0.0]: https://github.com/KaririCode-PHP/service-client/compare/v5.1.1...v6.0.0
 [5.1.1]: https://github.com/KaririCode-PHP/service-client/releases/tag/v5.1.1
 [5.1.0]: https://github.com/KaririCode-PHP/service-client/releases/tag/v5.1.0
 [5.0.0]: https://github.com/KaririCode-PHP/service-client/releases/tag/v5.0.0
