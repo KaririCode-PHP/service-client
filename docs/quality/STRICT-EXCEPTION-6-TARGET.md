@@ -222,5 +222,21 @@ exponential; PHP does the same numeric promotion. Psalm strict binary
 operand mode requires the explicit cast: removing it caused CI 52217639714
 to fail. The cast is retained without suppressing or excluding the mutant.
 The unchanged performance reference passes: OPcache 86,052,419 (+0.2228%),
-JIT 72,890,431 (+0.0165%), tolerance 1%. Fresh Xdebug branch coverage and
-exact independent G6 are pending; prior instrumentation is historical.
+JIT 72,890,431 (+0.0165%), tolerance 1%. Exact independent G6 remains pending.
+
+### Final runtime coverage
+
+Commit `be19e7af79409ec4e7f0ef1197ad9e01faad0d07` (tree
+`78a86f35d06e77cf638c0b18e7ec4e2779e20197`) passed 28 disjoint DevKit
+1.14.2 PHPUnit invocations on PHP 8.4.29 with Xdebug 3.4.5, PCOV disabled
+and branch/path instrumentation enabled. All 498 tests / 6,054 assertions
+passed. The actual PHPUnit coverage objects were merged, not averaged.
+Across 62 source files, 787/793 lines (99.24%) and 811/853 branches
+(95.08%) executed; the domain subset (excluding Integration) measured
+716/722 lines (99.17%) and 756/798 branches (94.74%). Core alone measured
+499/505 lines (98.81%) and 555/593 branches (93.59%). The 363/860
+executed paths are reported separately. All §19.5 coverage floors pass.
+An earlier combined unit-only invocation stopped with exit code 7; no
+coverage from that incomplete invocation contributes to these results.
+The coverage record successor changes documentation only and must obtain
+its own exact hosted CI and independent security receipt.
