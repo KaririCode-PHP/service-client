@@ -19,8 +19,8 @@ use KaririCode\ServiceClient\Exception\ConfigurationException;
  * delay]); 0 waits the exact delay; the default 0.5 waits between half the
  * delay and all of it. The cap is never exceeded.
  *
- * Preconditions: baseDelayMs ≥ 0, multiplier ≥ 1, maxDelayMs ≥
- * baseDelayMs, 0 ≤ jitter ≤ 1; the constructor rejects anything else.
+ * Preconditions: baseDelayMs ≥ 0, finite multiplier ≥ 1, maxDelayMs ≥
+ * baseDelayMs, finite 0 ≤ jitter ≤ 1; the constructor rejects anything else.
  *
  * Thread-safety: immutable; delayMilliseconds() draws from random_int().
  *
@@ -55,9 +55,9 @@ final readonly class Backoff
     ) {
         match (true) {
             $baseDelayMs < 0 => throw InvalidConfigurationException::backoffBaseDelayNegative(),
-            $multiplier < 1.0 => throw InvalidConfigurationException::backoffMultiplierBelowOne(),
+            !is_finite($multiplier) || $multiplier < 1.0 => throw InvalidConfigurationException::backoffMultiplierBelowOne(),
             $maxDelayMs < $baseDelayMs => throw InvalidConfigurationException::backoffMaximumBelowBase(),
-            $jitter < 0.0 || $jitter > 1.0 => throw InvalidConfigurationException::backoffJitterOutOfRange(),
+            !is_finite($jitter) || $jitter < 0.0 || $jitter > 1.0 => throw InvalidConfigurationException::backoffJitterOutOfRange(),
             default => null,
         };
     }
@@ -65,10 +65,17 @@ final readonly class Backoff
     /** Milliseconds to wait after $failedAttempts failed attempts (1 after the first). */
     public function delayMilliseconds(int $failedAttempts): int
     {
-        $exponent = (float) max(0, $failedAttempts - 1);
-        $delay = (int) min((float) $this->maxDelayMs, (float) $this->baseDelayMs * $this->multiplier ** $exponent);
-        $spread = (int) floor((float) $delay * $this->jitter);
+        $delay = $this->baseDelayMs === 0 || $failedAttempts <= 1 || $this->multiplier === 1.0
+            ? $this->baseDelayMs
+            : self::clampToCap($this->baseDelayMs * $this->multiplier ** (float) ($failedAttempts - 1), $this->maxDelayMs);
+        $spread = self::clampToCap(floor((float) $delay * $this->jitter), $delay);
 
         return $spread === 0 ? $delay : $delay - random_int(0, $spread);
+    }
+
+    /** Saturate before integer conversion, including an overflowing float and PHP_INT_MAX. */
+    private static function clampToCap(float $value, int $cap): int
+    {
+        return $value >= (float) $cap ? $cap : (int) $value;
     }
 }

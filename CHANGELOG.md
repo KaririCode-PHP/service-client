@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Reject non-finite retry backoff settings and saturate exponential delays
+  at the exact integer cap, including extreme values.
+- Align the development branch alias with the approved 6.0 major target.
+
 ## [6.0.0] — 2026-12-27 (release target)
 
 This entry identifies the target version. Admission and availability require the

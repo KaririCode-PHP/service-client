@@ -208,6 +208,10 @@ service's; each wraps the rest of the chain.
 
 Retry delays come from a `Backoff` value: `baseDelayMs × multiplier^(n−1)`,
 capped at `maxDelayMs`, less a random share of up to `jitter` of it.
+Multiplier and jitter must be finite; an overflowing exponential saturates
+at the integer cap without wrapping. Configure practical retry intervals
+for the native microsecond sleep, or supply the existing sleep callback for
+a different waiting strategy.
 
 ```php
 // illustrative — an interceptor to pass to configureService()

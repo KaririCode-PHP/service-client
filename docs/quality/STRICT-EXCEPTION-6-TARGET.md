@@ -189,3 +189,33 @@ merged outside the final admission process. The 5.2.0 predecessor evidence
 remains historical. The source commit named above is the runtime proof; this
 evidence-record successor changes documentation, so automated gates and
 exact candidate CI and G6 must be refreshed rather than assuming transfer.
+
+### Final candidate review follow-up
+
+The independent review confirmed that #15, #16 and #17 form an ancestor
+chain. Retain the complete chain when integrating the approved 6.0.0 target;
+no intermediate version or discarded feature is implied. The AI Platform
+work branches now use strict exception catches in the P4 probe at
+9a502d3be73b748a45bc8215d0fb1e2d517fa895 (PR #12),
+ee939fc83b17a6e7dd0282a43367eb8ee78018be (PR #13), and
+af136cb01ecfec5c9d131cfe06032d5a3f67c75f (PR #14). Source migration was
+reviewed; live provider and downstream integration validation remain separate.
+
+The follow-up fixes non-finite multiplier/jitter acceptance and integer
+wraparound at the retry delay cap. Regression controls include the integer
+maximum, full jitter at that limit, zero base with an overflowing exponential,
+non-finite configuration and exact retry callback delivery. The strict error
+code and existing public signatures are preserved. Historical runtime and
+admission evidence above is not asserted for this changed candidate.
+
+The follow-up was checked with PHP 8.4.29 and admitted DevKit 1.14.2:
+498 tests / 6,054 assertions; fail-closed 86 / 209; PHPStan and Psalm pass;
+233 methods, no complexity breaches; 62 performance-audited files, no
+findings; 61 executable documentation examples pass, 4 illustrative;
+strict Composer validation and secret scan pass. Specification verification
+retains the historical declaration warning (4.8.1 versus current 4.10.3).
+Mutation: 1,257 generated, 1,234 direct kills, 20 escapes, 2 errors, 1 timeout,
+100% mutation coverage and 98.41% MSI; no Backoff survivor, error or timeout.
+The unchanged performance reference passes: OPcache 86,052,419 (+0.2228%),
+JIT 72,890,434 (+0.0165%), tolerance 1%. Fresh Xdebug branch coverage and
+exact independent G6 are pending; prior instrumentation is historical.

@@ -94,7 +94,7 @@ final class InvalidConfigurationException extends ConfigurationBase implements C
 
     public static function backoffMultiplierBelowOne(): self
     {
-        $invalid = new self('Invalid Backoff configuration: the multiplier must be at least 1.');
+        $invalid = new self('Invalid Backoff configuration: the multiplier must be finite and at least 1.');
         $invalid->component = 'Backoff';
 
         return $invalid;
@@ -110,7 +110,7 @@ final class InvalidConfigurationException extends ConfigurationBase implements C
 
     public static function backoffJitterOutOfRange(): self
     {
-        $invalid = new self('Invalid Backoff configuration: the jitter must be between 0 and 1.');
+        $invalid = new self('Invalid Backoff configuration: the jitter must be finite and between 0 and 1.');
         $invalid->component = 'Backoff';
 
         return $invalid;

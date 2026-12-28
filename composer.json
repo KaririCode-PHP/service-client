@@ -100,7 +100,7 @@
             "error-code-range": "SC 6400–6499"
         },
         "branch-alias": {
-            "dev-main": "5.x-dev"
+            "dev-main": "6.x-dev"
         }
     }
 }

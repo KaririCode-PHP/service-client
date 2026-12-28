@@ -90,6 +90,25 @@ final class RetryInterceptorTest extends TestCase
     }
 
     #[Test]
+    public function theInjectedWaitReceivesTheExactIntegerDelayCap(): void
+    {
+        $transport = new RecordingTransport(new ServiceResponse(503, null), new ServiceResponse(200, 'ok'));
+        $retry = new RetryInterceptor(
+            maxAttempts: 2,
+            backoff: new Backoff(baseDelayMs: PHP_INT_MAX, maxDelayMs: PHP_INT_MAX, jitter: 0.0),
+            sleep: function (int $delay): void {
+                $this->waits[] = $delay;
+            },
+        );
+
+        $response = $retry->intercept(ServiceRequest::http('svc', 'GET', '/'), $transport->send(...));
+
+        self::assertSame(200, $response->statusCode);
+        self::assertSame([PHP_INT_MAX], $this->waits);
+        self::assertCount(2, $transport->requests);
+    }
+
+    #[Test]
     public function oneAttemptMeansNoRetry(): void
     {
         $transport = RecordingTransport::answering(503);
