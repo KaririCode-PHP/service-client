@@ -27,8 +27,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * endpoint, not the request, decides how a service is reached).
  *
  *   call()    unary request and response (HTTP, GraphQL, gRPC)
- *   stream()  server streaming (SSE, gRPC server streams)
- *   connect() a bidirectional channel (WebSocket, gRPC bidi); the unary
+ *   stream()  server streaming (SSE)
+ *   connect() a bidirectional channel (WebSocket); the unary
  *             interceptors see the opening as a 101 response, so auth,
  *             tracing and logging wrap it
  *

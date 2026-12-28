@@ -53,7 +53,7 @@ stays the same when a service moves or its policies change.
 
 | You want to | Use | See |
 |---|---|---|
-| charge a card and retry without charging twice | the retry policy with an `Idempotency-Key` header | [Interceptors](#interceptors) |
+| retry a charge without charging twice | the retry policy, with an `Idempotency-Key` that the payment service honours | [Interceptors](#interceptors), [Limits](#limits) |
 | stop calling a service that keeps failing | a circuit breaker, per process or shared | [Interceptors](#interceptors), [Bridges](#bridges) |
 | renew an access token when the service answers 401 | a token source | [Interceptors](#interceptors) |
 | read live prices or a streamed model answer | `stream()` over Server-Sent Events | [Call patterns](#call-patterns) |
@@ -89,9 +89,10 @@ Another protocol library implements `Transport`, `StreamingTransport` or
 
 **Policies around a call**
 
-- **Retry.** Exponential waits with jitter, or the server's `Retry-After`. A
-  request that may have been processed is repeated only when its method is
-  idempotent or it carries an `Idempotency-Key`.
+- **Retry.** Exponential waits with jitter, or the server's `Retry-After`. After
+  a timeout, a failed connection or a 500, 502 or 504, a request is repeated only
+  when its method is idempotent or it carries an `Idempotency-Key`. A 429 or a 503
+  repeats any request, a POST included ([Limits](#limits)).
   [ADR-009](docs/adr/ADR-009-retry-only-what-is-safe-to-repeat.md)
 - **Circuit breaker.** Kept per service in the process, or shared between
   workers through a bridge. [Bridges](#bridges)

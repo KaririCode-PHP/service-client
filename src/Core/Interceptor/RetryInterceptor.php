@@ -42,7 +42,9 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * Anything else is returned or rethrown at once. The final response
  * carries the number of attempts in its `attempts` metadata.
  *
- * Preconditions: maxAttempts ≥ 1.
+ * Preconditions: maxAttempts ≥ 1. A 503 is read as "not processed": when a
+ * proxy can answer 503 after the work was done, a request that is not
+ * idempotent needs an Idempotency-Key that the service honours.
  *
  * Thread-safety: no state of its own.
  *
