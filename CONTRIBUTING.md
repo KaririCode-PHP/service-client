@@ -8,9 +8,9 @@ when `composer check` passes.
 
 - PHP 8.4+ and Composer 2; `proc_open` and a free local port for the
   integration suite, which starts PHP's built-in web server
-- [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`)
-  1.3.1, checked against its published SHA-256; pcov or Xdebug for mutation
-  testing
+- [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`), the
+  release that `.github/workflows/ci.yml` pins by version and SHA-256; pcov or
+  Xdebug for mutation testing
 
 ```bash
 git clone https://github.com/KaririCode-PHP/service-client.git

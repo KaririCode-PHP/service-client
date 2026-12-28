@@ -1,8 +1,11 @@
 # KaririCode\ServiceClient — Documentation
 
+The index of the architecture decisions, the specification and the quality
+records of kariricode/service-client.
+
 ## Architecture
 
-```
+```text
 Application
     │
     ▼
@@ -41,11 +44,12 @@ ServiceClient ─── ServiceConfiguration or ServiceResolver ─── Servic
 | [ADR-010](adr/ADR-010-retry-by-category.md) | Retry by category |
 | [ADR-011](adr/ADR-011-a-malformed-response-is-a-fault-of-the-server.md) | A malformed response is a fault of the server |
 | [ADR-012](adr/ADR-012-specification-4.8.1-failures-and-a-call-lane.md) | Specification 4.8.1: one rule per named constructor, typed failure data, a call lane |
+| [ADR-013](adr/ADR-013-bounded-post-event-stream.md) | Bounded explicit POST event streams |
 | [SPEC-001](spec/SPEC-001-service-client.md) | Component specification |
 | [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results of 5.1.0 against Specification 4.8.1 |
 | [QD-V460-COMPLIANCE](quality/QD-V460-COMPLIANCE.md) | Measured gate results of 5.0.0 against Specification 4.6 |
-| [ADR-013](adr/ADR-013-bounded-post-event-stream.md) | Bounded explicit POST event streams |
-| [QD-V4103-CANDIDATE](quality/QD-V4103-CANDIDATE.md) | 5.2.0 target evidence and pending admission |
-| [POST stream admission](quality/POST-STREAM-ADMISSION.md) | Candidate boundaries and provenance |
+| [QD-V4103-CANDIDATE](quality/QD-V4103-CANDIDATE.md) | Measured evidence of the stream features first planned as 5.2.0 |
+| [POST stream admission](quality/POST-STREAM-ADMISSION.md) | How the POST event stream was verified |
 | [Strict 6.0.0 release candidate](quality/STRICT-EXCEPTION-6-TARGET.md) | Approved major migration target, current candidate evidence and pending admission |
+| [Call lane recalibration](quality/CALL-LANE-RECALIBRATION.md) | Reference measurement behind the instruction-count gate |
 | [QD-V433-COMPLIANCE](quality/QD-V433-COMPLIANCE.md) | Quality record against Spec V4.3.3 |

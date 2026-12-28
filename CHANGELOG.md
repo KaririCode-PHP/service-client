@@ -13,6 +13,12 @@ follows [Semantic Versioning](https://semver.org/).
   at the exact integer cap, including extreme values.
 - Align the development branch alias with the approved 6.0 major target.
 
+### Documentation
+
+- The README opens with what the library is for, its use cases and its feature
+  families (Specification 4.11.0 §17.2, E-101). *Limits* now names the state kept
+  per process, the missing connection reuse and the reading of a 503.
+
 ## [6.0.0] — 2026-12-27 (release target)
 
 This entry identifies the target version. Admission and availability require the
