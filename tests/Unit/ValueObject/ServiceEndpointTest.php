@@ -8,6 +8,7 @@ use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -69,6 +70,7 @@ final class ServiceEndpointTest extends TestCase
 
     #[DataProvider('invalidEndpoints')]
     #[Test]
+    #[Group('fail-closed')]
     public function rejectsWhatCannotFormAUrl(string $host, int $port, string $basePath, string $reason): void
     {
         try {

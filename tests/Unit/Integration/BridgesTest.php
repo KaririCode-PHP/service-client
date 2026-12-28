@@ -19,6 +19,7 @@ use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
 use KaririCode\ServiceClient\Tests\Unit\Double\Rejection;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -63,6 +64,7 @@ final class BridgesTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aRejectionBecomesCircuitOpenForTheService(): void
     {
         $rejection = new Rejection(retryAfterSeconds: 17);
@@ -124,6 +126,7 @@ final class BridgesTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aDeniedCallIsAnsweredLocallyWith429(): void
     {
         $transport = new RecordingTransport();
