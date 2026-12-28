@@ -23,7 +23,9 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * metadata (the request headers), and returns `[response, status]` the
  * way ext-grpc's `wait()` does, with `status->code` an integer. The gRPC
  * status maps to its HTTP equivalent; the code and details stay in the
- * `grpc_status` and `grpc_details` metadata.
+ * `grpc_status` and `grpc_details` metadata. The invoker receives neither
+ * the request's timeout nor the endpoint's `tls` setting: it sets its own
+ * deadline and channel credentials.
  *
  * Preconditions: an invoker is given; it returns an array whose second
  * element is an object with an integer `code`.

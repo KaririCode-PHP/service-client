@@ -101,7 +101,8 @@ Another protocol library implements `Transport`, `StreamingTransport` or
 - **Credentials.** Bearer, API key, Basic, a provider for vaults and rotation,
   or a token source that is refreshed once on a 401.
   [ADR-007](docs/adr/ADR-007-resilience-and-auth-on-contracts.md)
-- **Timeouts.** Per request, per service, or a default for all.
+- **Timeouts.** Per request, per service, or a default for all, applied by the
+  HTTP, GraphQL and Server-Sent Events transports ([Limits](#limits)).
   [Interceptors](#interceptors)
 - **Policies for streams.** Credentials, tracing, timeout, logging, rate limit
   and circuit breaker also exist for event streams, in a chain of their own.
@@ -346,7 +347,7 @@ Configure its failure classifier accordingly.
 |---|---|---|
 | `HttpTransport` | Http | PHP streams; read timeout from the request or `defaultTimeoutSeconds`; bodies up to `maxResponseBytes` (16 MiB); a body that stops before its `Content-Length` or last chunk fails |
 | `GraphqlTransport` | GraphQL | POSTs the query envelope through an HTTP transport; `data` becomes the body, errors go to `graphql_errors` metadata, the HTTP status is kept |
-| `GrpcTransport` | Grpc | Calls your invoker with the target (`host:port`), method, message and metadata; maps the gRPC status to HTTP |
+| `GrpcTransport` | Grpc | Calls your invoker with the target (`host:port`), method, message and metadata; maps the gRPC status to HTTP; the invoker sets its own deadline and channel credentials |
 | `SseTransport` | Sse | Fails on a status outside 2xx or a content type other than `text/event-stream`; events carry `event_type` and `last_event_id` |
 | `WebSocketTransport` | WebSocket | Opens channels through your factory (Amp, Ratchet, Swoole) |
 
@@ -382,7 +383,7 @@ $transports->registerTransport(new GrpcTransport(
 - Response headers have no limit of their own. PHP's stream wrapper reads them all before `maxResponseBytes` or the POST limit applies, so only PHP's `memory_limit` bounds them: a hostile service that sends endless headers ends the worker with a fatal error. Reach a service you do not trust through a proxy that limits headers ([ADR-014](docs/adr/ADR-014-a-body-ends-where-its-headers-say.md)).
 - A body with neither `Content-Length` nor chunks, and an event stream, end when the server closes the connection. When the server cuts one short, you get the part that arrived and no error. Check the format, a checksum or the last event the service promises when that matters ([ADR-014](docs/adr/ADR-014-a-body-ends-where-its-headers-say.md)).
 - The HTTP transport speaks HTTP/1.1 and opens a connection for each call. It has no connection reuse, no HTTP/2 and no parallel calls. For those, wrap another HTTP client in a `Transport` ([ADR-008](docs/adr/ADR-008-http-transport-hardening.md)).
-- gRPC is unary only, and the package contains no WebSocket handshake or framing: both come from the library you plug in ([ADR-002](docs/adr/ADR-002-protocol-enum.md)).
+- gRPC is unary only, and the package contains no WebSocket handshake or framing: both come from the library you plug in ([ADR-002](docs/adr/ADR-002-protocol-enum.md)). Your gRPC function receives neither the timeout nor the endpoint's `tls` setting: set the deadline and the channel credentials in it. Your WebSocket factory receives both with the request, in `timeoutSeconds` and the `_tls` metadata, and applies them itself.
 - `CircuitBreakerInterceptor` and `RateLimitInterceptor` keep their state in one process. Under PHP-FPM that is one request, so use the bridges there ([ADR-007](docs/adr/ADR-007-resilience-and-auth-on-contracts.md)).
 - Retries decide by category: ResourceExhausted (429) and Runtime (503) are repeated for any request, a fault of the server (500, 502), DeadlineExceeded (504) and connection failures only for idempotent methods or requests with an Idempotency-Key; anything else fails at once. A 429 or 503 is read as "not processed": if a proxy in front of the service can answer 503 after the work was done, a repeated POST runs twice unless the service honours an Idempotency-Key ([ADR-009](docs/adr/ADR-009-retry-only-what-is-safe-to-repeat.md), [ADR-010](docs/adr/ADR-010-retry-by-category.md)).
 - Tracing sends `traceparent` only: `tracestate` is not propagated ([ADR-007](docs/adr/ADR-007-resilience-and-auth-on-contracts.md)).
