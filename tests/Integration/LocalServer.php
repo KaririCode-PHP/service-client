@@ -20,7 +20,7 @@ final class LocalServer
             $port = random_int(20_000, 60_000);
             $process = proc_open(
                 command: [PHP_BINARY, '-S', "127.0.0.1:{$port}", dirname(__DIR__) . '/Fixture/server.php'],
-                descriptor_spec: [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
+                descriptor_spec: [0 => ['null'], 1 => ['null'], 2 => ['null']],
                 pipes: $pipes,
                 env_vars: [...getenv(), 'PHP_CLI_SERVER_WORKERS' => '4'],
             );
