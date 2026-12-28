@@ -4,14 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Core\Transport;
 
-use KaririCode\ServiceClient\Exception\TransportErrorException;
-use KaririCode\ServiceClient\Exception\TimeoutException;
-use KaririCode\ServiceClient\Exception\ResponseTooLargeException;
 use KaririCode\ServiceClient\Exception\InvalidConfigurationException;
 use KaririCode\ServiceClient\Contract\Transport;
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
-use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
@@ -23,9 +19,11 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * Sends a request over HTTP/1.1 with PHP's http stream wrapper, without
  * ext-curl. A string payload goes as it is (application/octet-stream
  * unless the request sets Content-Type), any other payload as JSON
- * (application/json). The read timeout is the request's, or the default;
- * a body longer than the size limit is refused. 4xx and 5xx statuses are
- * responses; 3xx responses are returned, not followed (ADR-008).
+ * (application/json). The read timeout is the request's, or the default.
+ * The body is read to the end that the response headers state (ADR-014):
+ * one that stops before it, or is longer than the size limit, is refused.
+ * 4xx and 5xx statuses are responses; 3xx responses are returned, not
+ * followed (ADR-008).
  *
  * Preconditions: the request went through ServiceClient, which adds the
  * `_endpoint` metadata; its `path` metadata is the path and query.
@@ -79,10 +77,11 @@ final readonly class HttpTransport implements Transport
         $outgoing = $body !== null && $request->header('Content-Type') === null ? $request->withHeaders(['Content-Type' => $contentType]) : $request;
         $timeout = $request->timeoutSeconds ?? $this->defaultTimeoutSeconds;
         $start = hrtime(true);
-        [$stream, $status, $responseHeaders] = $this->http->open(request: $outgoing, method: strtoupper($request->method), body: $body, timeout: $timeout);
+        $method = strtoupper($request->method);
+        [$stream, $status, $responseHeaders] = $this->http->open(request: $outgoing, method: $method, body: $body, timeout: $timeout);
 
         try {
-            $content = $this->read(stream: $stream, request: $request, timeout: $timeout);
+            $content = new HttpResponseBody(stream: $stream, service: $request->service, timeout: $timeout, limit: $this->maxResponseBytes)->read(method: $method, status: $status, headers: $responseHeaders);
         } finally {
             fclose($stream);
         }
@@ -90,7 +89,7 @@ final readonly class HttpTransport implements Transport
         return new ServiceResponse(
             statusCode: $status,
             body: $content,
-            headers: $responseHeaders,
+            headers: HttpResponseBody::withoutChunkedCoding($responseHeaders),
             durationMs: (hrtime(true) - $start) / 1_000_000,
         );
     }
@@ -99,29 +98,5 @@ final readonly class HttpTransport implements Transport
     public function supports(Protocol $protocol): bool
     {
         return $protocol === Protocol::Http;
-    }
-
-    /**
-     * @param resource $stream
-     *
-     * @throws TransportException When the read times out, fails or exceeds the size limit
-     */
-    private function read($stream, ServiceRequest $request, float $timeout): string
-    {
-        $content = stream_get_contents($stream, $this->maxResponseBytes + 1);
-
-        if (stream_get_meta_data($stream)['timed_out']) {
-            throw TimeoutException::timeout($request->service, $timeout);
-        }
-
-        if ($content === false) {
-            throw TransportErrorException::bodyNotRead($request->service);
-        }
-
-        if (strlen($content) > $this->maxResponseBytes) {
-            throw ResponseTooLargeException::responseTooLarge($request->service, $this->maxResponseBytes);
-        }
-
-        return $content;
     }
 }

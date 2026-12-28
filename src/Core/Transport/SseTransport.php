@@ -27,8 +27,11 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * `last_event_id` metadata. A status outside 2xx or a content type other
  * than text/event-stream fails the stream, as the standard requires; the
  * read timeout (the request's, or PHP's default_socket_timeout) bounds
- * the silence between two lines. Nothing is sent until the caller
- * iterates, and the connection closes when the generator terminates.
+ * the silence between two reads, inside a line too. A stream that the
+ * server cuts short ends like a complete one, without the event it was
+ * sending: only the service's own last event tells them apart. Nothing
+ * is sent until the caller iterates, and the connection closes when the
+ * generator terminates.
  * POST requires an explicit raw-byte budget, including line endings and
  * comments; no stream is automatically reopened. Its read timeout is an
  * idle timeout, not an end-to-end deadline.
@@ -97,6 +100,8 @@ final readonly class SseTransport implements StreamingTransport
             if ($this->contentType($this->http->singletonHeader($stream, 'Content-Type')) !== 'text/event-stream') {
                 throw TransportErrorException::notAnEventStream($request->service);
             }
+
+            $this->http->decodeChunks($stream);
 
             foreach ($this->parser->events($limit === null ? $this->lines($stream, $request) : $this->boundedLines(stream: $stream, request: $request, limit: $limit)) as [$type, $data, $id]) {
                 yield new ServiceResponse(statusCode: $status, body: $data, metadata: ['event_type' => $type, 'last_event_id' => $id]);
@@ -184,6 +189,8 @@ final readonly class SseTransport implements StreamingTransport
     private function lines($stream, ServiceRequest $request): \Generator
     {
         while (($line = fgets($stream)) !== false) {
+            // A read that times out returns the part of the line it has.
+            $this->assertNoTimeout($stream, $request);
             yield $line;
         }
 

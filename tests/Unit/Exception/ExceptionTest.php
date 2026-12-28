@@ -96,6 +96,9 @@ final class ExceptionTest extends TestCase
         yield 'grpcInvokerMissing' => [static fn(): ServiceClientException => TransportErrorException::grpcInvokerMissing('users'), ScCode::TransportError, Runtime::class, '[SC_6420] Transport error calling service "users": no gRPC invoker is configured.'];
         yield 'grpcInvokerFailed' => [static fn(): ServiceClientException => TransportErrorException::grpcInvokerFailed('users'), ScCode::TransportError, Runtime::class, '[SC_6420] Transport error calling service "users": the gRPC invoker failed.'];
         yield 'grpcStatusMissing' => [static fn(): ServiceClientException => TransportErrorException::grpcStatusMissing('users'), ScCode::TransportError, Runtime::class, '[SC_6420] Transport error calling service "users": the gRPC invoker returned no status code.'];
+        yield 'bodyCutShort' => [static fn(): ServiceClientException => TransportErrorException::bodyCutShort('users'), ScCode::TransportError, Runtime::class, '[SC_6420] Transport error calling service "users": the response body ended before its stated end.'];
+        yield 'bodyFramingInvalid' => [static fn(): ServiceClientException => TransportErrorException::bodyFramingInvalid('users'), ScCode::TransportError, Runtime::class, '[SC_6420] Transport error calling service "users": the header fields or chunks of the response do not say where its body ends.'];
+        yield 'statusMissing' => [static fn(): ServiceClientException => TransportErrorException::statusMissing('users'), ScCode::TransportError, Runtime::class, '[SC_6420] Transport error calling service "users": the response has no HTTP status code.'];
         yield 'bodyNotRead' => [static fn(): ServiceClientException => TransportErrorException::bodyNotRead('users'), ScCode::TransportError, Runtime::class, '[SC_6420] Transport error calling service "users": the response body could not be read.'];
     }
 
@@ -137,6 +140,9 @@ final class ExceptionTest extends TestCase
         yield 'grpcInvokerMissing' => [static fn(): Throwable => TransportErrorException::grpcInvokerMissing('users'), ['service' => 'users']];
         yield 'grpcInvokerFailed' => [static fn(): Throwable => TransportErrorException::grpcInvokerFailed('users'), ['service' => 'users']];
         yield 'grpcStatusMissing' => [static fn(): Throwable => TransportErrorException::grpcStatusMissing('users'), ['service' => 'users']];
+        yield 'bodyCutShort' => [static fn(): Throwable => TransportErrorException::bodyCutShort('users'), ['service' => 'users']];
+        yield 'bodyFramingInvalid' => [static fn(): Throwable => TransportErrorException::bodyFramingInvalid('users'), ['service' => 'users']];
+        yield 'statusMissing' => [static fn(): Throwable => TransportErrorException::statusMissing('users'), ['service' => 'users']];
         yield 'bodyNotRead' => [static fn(): Throwable => TransportErrorException::bodyNotRead('users'), ['service' => 'users']];
         yield 'timeout' => [static fn(): Throwable => TimeoutException::timeout('payments', 2.5), ['service' => 'payments', 'seconds' => 2.5]];
         yield 'streamRejected' => [static fn(): Throwable => StreamRejectedException::streamRejected('events', 404), ['service' => 'events', 'status' => 404]];

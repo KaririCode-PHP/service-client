@@ -11,6 +11,7 @@ use KaririCode\ServiceClient\Exception\InvalidConfigurationException;
 use KaririCode\ServiceClient\Exception\ConnectionFailedException;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\Exception\RequestException;
+use KaririCode\ServiceClient\Exception\TransportErrorException;
 use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 
@@ -25,7 +26,9 @@ use KaririCode\ServiceClient\ValueObject\ServiceRequest;
  * URI, a slash and the request's `path` metadata; the method must be a
  * token and the path free of spaces and control characters; redirects are
  * returned, never followed, so credentials never reach another origin;
- * TLS peers are verified; a failure names its cause, never the URL.
+ * TLS peers are verified; an answer without an HTTP status is a failure;
+ * a failure names its cause, never the URL. PHP's wrapper reads every
+ * response header before it returns, and gives no way to limit them.
  *
  * Preconditions: the request went through ServiceClient, which adds the
  * `_endpoint` metadata.
@@ -58,13 +61,14 @@ final readonly class HttpStream
 
     /**
      * Sends the request, with its headers, and returns the open body
-     * stream, the status and the response headers.
+     * stream, the status and the response headers. A chunked body is still
+     * in its chunks.
      *
      * @return array{0: resource, 1: int, 2: array<string, string>}
      *
      * @throws RequestException       When the method or the path cannot be sent
      * @throws ConfigurationException When the request has no endpoint
-     * @throws TransportException     When the connection fails or times out
+     * @throws TransportException     When the connection fails or times out, or the answer has no HTTP status
      */
     public function open(ServiceRequest $request, string $method, ?string $body, ?float $timeout): array
     {
@@ -75,7 +79,15 @@ final readonly class HttpStream
         $stream = $this->connect(url: $this->url($request), request: $request, context: $this->context(method: $method, headers: $request->headers, body: $body, timeout: $timeout), timeout: $timeout);
         $lines = $this->headerLines($stream);
 
-        return [$stream, $this->status($lines), $this->headers($lines)];
+        $status = $this->status($lines);
+
+        if ($status === 0) {
+            fclose($stream);
+
+            throw TransportErrorException::statusMissing($request->service);
+        }
+
+        return [$stream, $status, $this->headers($lines)];
     }
 
     /**
@@ -103,6 +115,20 @@ final readonly class HttpStream
         }
 
         return $value;
+    }
+
+    /**
+     * Takes a chunked body out of its chunks while it is read, as a stream
+     * without a known end needs. PHP's filter ends a cut body without a
+     * word: a body that must be complete is read by HttpResponseBody.
+     *
+     * @param resource $stream
+     */
+    public function decodeChunks($stream): void
+    {
+        if (strcasecmp($this->singletonHeader($stream, 'Transfer-Encoding') ?? '', 'chunked') === 0) {
+            stream_filter_append(stream: $stream, filter_name: 'dechunk', mode: STREAM_FILTER_READ);
+        }
     }
 
     /** @throws RequestException|ConfigurationException When the URL cannot be built */
@@ -141,6 +167,7 @@ final readonly class HttpStream
             'ignore_errors' => true,
             'follow_location' => 0,
             'protocol_version' => 1.1,
+            'auto_decode' => false,
         ];
 
         if ($body !== null) {

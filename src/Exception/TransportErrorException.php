@@ -84,6 +84,30 @@ final class TransportErrorException extends RuntimeBase implements TransportExce
         return $failed;
     }
 
+    public static function bodyCutShort(string $service): self
+    {
+        $failed = new self(message: 'Transport error calling service ' . self::quote($service) . ': the response body ended before its stated end.');
+        $failed->service = $service;
+
+        return $failed;
+    }
+
+    public static function bodyFramingInvalid(string $service): self
+    {
+        $failed = new self(message: 'Transport error calling service ' . self::quote($service) . ': the header fields or chunks of the response do not say where its body ends.');
+        $failed->service = $service;
+
+        return $failed;
+    }
+
+    public static function statusMissing(string $service): self
+    {
+        $failed = new self(message: 'Transport error calling service ' . self::quote($service) . ': the response has no HTTP status code.');
+        $failed->service = $service;
+
+        return $failed;
+    }
+
     public static function bodyNotRead(string $service): self
     {
         $failed = new self(message: 'Transport error calling service ' . self::quote($service) . ': the response body could not be read.');

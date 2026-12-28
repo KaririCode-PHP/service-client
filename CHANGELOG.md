@@ -53,6 +53,18 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `HttpTransport` and `GraphqlTransport` refuse a response body that ends before
+  its `Content-Length` or its last chunk with `TransportErrorException` (6420).
+  5.x returned the part that had arrived as a complete response. A body whose
+  length or chunks are contradictory or malformed is refused too
+  ([ADR-014](docs/adr/ADR-014-a-body-ends-where-its-headers-say.md)).
+- An answer without an HTTP status is a `TransportErrorException`, not a response
+  with status 0.
+- An event stream opened by GET that stalls inside a line ends with
+  `TimeoutException`. The part of the line that had arrived was delivered as a
+  complete event.
+- `HttpTransport` returns as soon as the body is complete. It no longer waits for
+  a server that keeps the connection open.
 - `RetryInterceptor` ignores a `Retry-After` header that contains a NUL byte and
   waits the backoff. Such a header made PHP throw a `ValueError`, and the 429 or
   503 was lost.

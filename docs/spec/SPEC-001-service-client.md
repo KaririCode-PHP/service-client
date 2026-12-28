@@ -20,9 +20,9 @@ src/
 ├── Core/          ServiceClient, ServiceClientFactory, InterceptorPipeline, TransportRegistry,
 │   │              MapServiceResolver, ServiceConfiguration
 │   ├── Interceptor/ Retry, CircuitBreaker, Auth, Tracing, RateLimit, Timeout, Logging
-│   └── Transport/ Http, Graphql, Grpc, Sse, WebSocket; HttpStream and SseParser (internal)
+│   └── Transport/ Http, Graphql, Grpc, Sse, WebSocket; HttpStream, HttpRequestBody, HttpResponseBody and SseParser (internal)
 ├── Enum/          Protocol (pure)
-├── Exception/     ScCode, the marker ServiceClientException and six final exceptions
+├── Exception/     ScCode, the marker ServiceClientException, three catch groups and 17 final exceptions
 ├── Integration/   CircuitBreakerBridge, RateLimiterBridge, ObservabilityBridge
 └── ValueObject/   ServiceRequest, ServiceResponse, ServiceEndpoint, CallResult, Backoff
 ```
@@ -82,10 +82,10 @@ pipeline. Unary and stream interceptors are separate lists.
 
 | Transport | Behaviour |
 |---|---|
-| HttpTransport | HTTP/1.1 over PHP's stream wrapper; JSON for non-string payloads, octet-stream for strings unless Content-Type is set; redirects returned; TLS verified; read timeout from the request or the default (30 s); bodies up to 16 MiB |
+| HttpTransport | HTTP/1.1 over PHP's stream wrapper; JSON for non-string payloads, octet-stream for strings unless Content-Type is set; redirects returned; TLS verified; read timeout from the request or the default (30 s); bodies up to 16 MiB; an answer without a status, a body that stops before the end its headers state, or one without a single end fails (6420, ADR-014) |
 | GraphqlTransport | POST of the envelope to `path` or /graphql; `data` as the body, `errors` in `graphql_errors`; the HTTP status kept; non-JSON HTTP errors passed through |
 | GrpcTransport | invoker(target `host:port`, method, message, metadata) → `[message, status]`; status code mapped to HTTP (google.rpc.Code); a missing status fails (6420) |
-| SseTransport | Existing GET with Accept: text/event-stream; explicit POST in §7.1; non-2xx fails (6421), another content type fails (6420); events per WHATWG HTML §9.2.6 with `event_type` and `last_event_id` |
+| SseTransport | Existing GET with Accept: text/event-stream; explicit POST in §7.1; non-2xx fails (6421), another content type fails (6420); a read that times out, inside a line too, fails (6411); events per WHATWG HTML §9.2.6 with `event_type` and `last_event_id` |
 | WebSocketTransport | channel factory(request) → Channel; anything else fails (6420) |
 
 ### 7.1 Bounded POST event streams (ADR-013)
