@@ -214,8 +214,13 @@ The follow-up was checked with PHP 8.4.29 and admitted DevKit 1.14.2:
 findings; 61 executable documentation examples pass, 4 illustrative;
 strict Composer validation and secret scan pass. Specification verification
 retains the historical declaration warning (4.8.1 versus current 4.10.3).
-Mutation: 1,257 generated, 1,234 direct kills, 20 escapes, 2 errors, 1 timeout,
-100% mutation coverage and 98.41% MSI; no Backoff survivor, error or timeout.
+Mutation on the explicit-cast source: 1,258 generated, 1,234 direct kills,
+21 escapes, 2 errors, 1 timeout, 100% mutation coverage and 98.33% MSI.
+The single Backoff survivor (CastFloat at the exponential multiplication)
+removes an explicit float cast on an integer multiplied by an already-float
+exponential; PHP does the same numeric promotion. Psalm strict binary
+operand mode requires the explicit cast: removing it caused CI 52217639714
+to fail. The cast is retained without suppressing or excluding the mutant.
 The unchanged performance reference passes: OPcache 86,052,419 (+0.2228%),
-JIT 72,890,434 (+0.0165%), tolerance 1%. Fresh Xdebug branch coverage and
+JIT 72,890,431 (+0.0165%), tolerance 1%. Fresh Xdebug branch coverage and
 exact independent G6 are pending; prior instrumentation is historical.

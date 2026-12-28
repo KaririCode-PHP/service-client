@@ -67,7 +67,7 @@ final readonly class Backoff
     {
         $delay = $this->baseDelayMs === 0 || $failedAttempts <= 1 || $this->multiplier === 1.0
             ? $this->baseDelayMs
-            : self::clampToCap($this->baseDelayMs * $this->multiplier ** (float) ($failedAttempts - 1), $this->maxDelayMs);
+            : self::clampToCap((float) $this->baseDelayMs * $this->multiplier ** (float) ($failedAttempts - 1), $this->maxDelayMs);
         $spread = self::clampToCap(floor((float) $delay * $this->jitter), $delay);
 
         return $spread === 0 ? $delay : $delay - random_int(0, $spread);
