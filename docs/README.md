@@ -50,6 +50,6 @@ ServiceClient ─── ServiceConfiguration or ServiceResolver ─── Servic
 | [QD-V460-COMPLIANCE](quality/QD-V460-COMPLIANCE.md) | Measured gate results of 5.0.0 against Specification 4.6 |
 | [QD-V4103-CANDIDATE](quality/QD-V4103-CANDIDATE.md) | Measured evidence of the stream features first planned as 5.2.0 |
 | [POST stream admission](quality/POST-STREAM-ADMISSION.md) | How the POST event stream was verified |
-| [Strict 6.0.0 release candidate](quality/STRICT-EXCEPTION-6-TARGET.md) | Approved major migration target, current candidate evidence and pending admission |
+| [Migration to 6.0.0](quality/STRICT-EXCEPTION-6-TARGET.md) | What replaces each 5.x exception constructor, and how the change was verified |
 | [Call lane recalibration](quality/CALL-LANE-RECALIBRATION.md) | Reference measurement behind the instruction-count gate |
 | [QD-V433-COMPLIANCE](quality/QD-V433-COMPLIANCE.md) | Quality record against Spec V4.3.3 |

@@ -6,23 +6,7 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-- Allow the released Exception 3.0 API alongside the existing Exception 2.x
-  constraint, retaining the lowest locked dependency lane.
-
-- Reject non-finite retry backoff settings and saturate exponential delays
-  at the exact integer cap, including extreme values.
-- Align the development branch alias with the approved 6.0 major target.
-
-### Documentation
-
-- The README opens with what the library is for, its use cases and its feature
-  families (Specification 4.11.0 §17.2, E-101). *Limits* now names the state kept
-  per process, the missing connection reuse and the reading of a 503.
-
-## [6.0.0] — 2026-12-27 (release target)
-
-This entry identifies the target version. Admission and availability require the
-verified signed tag of the admitted revision, after independent admission.
+## [6.0.0] — 2026-12-27
 
 ### Breaking changes
 
@@ -44,11 +28,19 @@ verified signed tag of the admitted revision, after independent admission.
 
 ### Changed
 
-- Adopt the signed, admitted DevKit 1.14.1 and its first-party E-099
+- Accept `kariricode/exception` 3.x beside 2.x.
+
+- The branch alias of `main` is `6.x-dev`.
+
+- The `fail-closed` test group also covers calls refused by
+  `CircuitBreakerBridge` and `RateLimiterBridge`, and endpoints that cannot
+  form a URL.
+
+- Adopt the signed DevKit 1.14.1 and its first-party E-099
   cognitive complexity checks without weakening the existing thresholds.
   Remove the abandoned cognitive complexity tool from the engineering lock.
 
-- Development CI verifies the signed and admitted DevKit 1.14.1 PHAR and
+- Development CI verifies the signed DevKit 1.14.1 PHAR and
   build attestation, using a step-local read-only credential only for tag
   metadata. Existing conformance declarations, dependency locks, mandatory
   gates and the performance tolerance remain unchanged.
@@ -78,8 +70,16 @@ verified signed tag of the admitted revision, after independent admission.
   for its overflow detection byte.
 - Bound individual POST reads to small fragments so a large configured ceiling
   cannot cause an allocation of the entire ceiling before a response arrives.
+- Reject a retry backoff setting that is not finite, and keep an extreme
+  exponential delay at the exact integer cap.
 - Append multiline event data without copying the accumulated prefix for each
   new data line; preserve event framing and data order.
+
+### Documentation
+
+- The README opens with what the library is for, its use cases and its feature
+  families (Specification 4.11.0 §17.2, E-101). *Limits* now names the state kept
+  per process, the missing connection reuse and the reading of a 503.
 
 ## [5.1.1] — 2026-12-20
 

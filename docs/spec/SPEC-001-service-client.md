@@ -1,8 +1,7 @@
 # SPEC-001: KaririCode\ServiceClient
 
-- **Release target:** 6.0.0
+- **Version:** 6.0.0
 - **Declared standards:** KaririCode Specification 4.8.1; ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2
-- **Candidate review:** Specification 4.10.3; no updated declaration or admission claim.
 - **Error code block:** SC 6400–6499 (ADR-006)
 
 ## 1. Purpose
@@ -86,13 +85,12 @@ pipeline. Unary and stream interceptors are separate lists.
 | HttpTransport | HTTP/1.1 over PHP's stream wrapper; JSON for non-string payloads, octet-stream for strings unless Content-Type is set; redirects returned; TLS verified; read timeout from the request or the default (30 s); bodies up to 16 MiB |
 | GraphqlTransport | POST of the envelope to `path` or /graphql; `data` as the body, `errors` in `graphql_errors`; the HTTP status kept; non-JSON HTTP errors passed through |
 | GrpcTransport | invoker(target `host:port`, method, message, metadata) → `[message, status]`; status code mapped to HTTP (google.rpc.Code); a missing status fails (6420) |
-| SseTransport | Existing GET with Accept: text/event-stream; explicit POST target in §7.1; non-2xx fails (6421), another content type fails (6420); events per WHATWG HTML §9.2.6 with `event_type` and `last_event_id` |
+| SseTransport | Existing GET with Accept: text/event-stream; explicit POST in §7.1; non-2xx fails (6421), another content type fails (6420); events per WHATWG HTML §9.2.6 with `event_type` and `last_event_id` |
 | WebSocketTransport | channel factory(request) → Channel; anything else fails (6420) |
 
-### 7.1 Bounded POST event-stream target (ADR-013)
+### 7.1 Bounded POST event streams (ADR-013)
 
-Status: accepted on 2026-12-26 and implemented in the preceding POST target and retained here. The
-verified signed tag and admitted revision establish release availability.
+Accepted on 2026-12-26; available since 6.0.0.
 
 - **SC-POST-01:** `ServiceRequest::ssePost(service: ..., path: ..., payload: ...)`
   MUST select POST. `SseTransport` MUST refuse POST before network I/O unless
@@ -117,7 +115,7 @@ verified signed tag and admitted revision establish release availability.
 - **SC-POST-06:** The established legitimate GET stream entry point retains
   its lifetime semantics. No end-to-end deadline, independent cancellation
   channel, provider terminal state, UTF-8, CR-only line interoperability, token
-  limit, accounting or authorization claim follows from this transport target.
+  limit, accounting or authorization claim follows from this transport.
 
 The concrete compatibility, negative, byte-boundary and actual loopback
 acceptance oracles are defined in [ADR-013](../adr/ADR-013-bounded-post-event-stream.md).
@@ -153,7 +151,7 @@ reads the typed properties (`$service`, `$protocol`, `$pattern`,
 `$component`, `$header`, `$seconds`, `$status`, `$limit`).
 `invalidConfiguration()`, `invalidEndpoint()`, `connectionFailed()`,
 `transportError()`, `invalidHeader()`, `invalidMethod()`,
-`payloadNotEncodable()` and `notDecodable()` are removed in this target. Group interfaces remain catch-only; each concrete exception carries one code.
+`payloadNotEncodable()` and `notDecodable()` are removed in 6.0.0. Group interfaces remain catch-only; each concrete exception carries one code.
 
 ## 9. Resilience
 

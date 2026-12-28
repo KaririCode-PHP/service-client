@@ -1,8 +1,8 @@
 # Security Policy — kariricode/service-client
 
 Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0, target
-level 2 (`extra.kariricode.asvs` in `composer.json`), KaririCode
-Specification §20–§24 and §32. The development target is 4.10.3; the package retains its admitted 4.8.1 declaration pending current admission.
+level 2, and KaririCode Specification §20–§24 and §32. `composer.json`
+declares both versions (`extra.kariricode`).
 
 ## Policy boundaries
 
@@ -27,8 +27,8 @@ vulnerabilities.
 
 | Version | Status |
 |---|---|
-| 5.x | Supported |
-| < 5.0 | Not supported |
+| 6.x | Supported |
+| < 6.0 | Not supported |
 
 ## Threat Model
 
@@ -77,16 +77,18 @@ application; the threat model above gives the reasoning. Requirement texts:
 | V13.2.4 outbound allowlist | 2 | requests go to the endpoints the configuration or resolver names; `ServiceEndpoint` accepts host names, IP addresses, ports 1–65535 and plain base paths, and a request path is always joined after a `/`, so it cannot change the authority | build endpoints from configuration, never from request data | `aRequestWithoutAnEndpointMustGoThroughTheClient`, `ServiceClientTest::hostEndpointOverridesCallerSuppliedTransportMetadata`, `ServiceEndpointTest` |
 | V15.2.2 resource-demanding functionality | 2 | unary HTTP uses a read timeout (30 s by default) and refuses bodies over `maxResponseBytes` (16 MiB); ADR-013 requires a host-selected raw-byte ceiling for explicit POST streams; GET streams retain their legacy lifetime semantics | idle timeout inputs must be finite and positive; an idle read timeout is not an end-to-end deadline; choose a practical body/POST byte ceiling and independently supervise time and cancellation | `aSlowAnswerTimesOut`, `aBodyThatStallsTimesOut`, `aBodyOverTheLimitIsRefused`, `unaryByteCeilingReservesTheOverflowDetectionByte`; POST controls `PostEventStreamTest::exactRawByteBudgetIncludesCommentsAndFraming` and `postStreamIdleTimeoutDoesNotAdmitASecondEvent`, `FiniteIdleTimeoutTest` |
 | V15.3.2 redirects | 2 | redirects are returned, not followed (`follow_location` 0), so credentials never travel to another origin | follow a redirect only after checking its target | `Integration\HttpTransportTest::aRedirectIsReturnedNotFollowed` |
-| V16.2.5 sensitive data in logs | 2 | messages name services, valid header names and statuses, never header values, payloads, bodies, URLs or a rejected value, and the reasons of PHP's JSON functions and stream wrapper stay in the previous exception (ADR-012); `LoggingInterceptor` and `ObservabilityBridge` report stable error tokens rather than exception messages, and no headers or bodies; tokens, keys and passwords are `#[\SensitiveParameter]` | do not log request headers, payloads or response bodies | `aRefusedConnectionChainsTheCauseButNotTheUrl`, `secretsStayOutOfStackTraces`, `jsonRejectsAnInvalidBodyWithoutRepeatingIt`, `SmallInterceptorsTest::unaryFailureDiagnosticsNeverIncludeForeignExceptionText` and `unaryFailureDiagnosticsNeverIncludeLegacyExceptionText`, `BridgesTest::foreignFailureDiagnosticsAreRedactedWithoutReplacingTheFailure` |
+| V16.2.5 sensitive data in logs | 2 | messages name services, valid header names and statuses, never header values, payloads, bodies, URLs or a rejected value, and the reasons of PHP's JSON functions and stream wrapper stay in the previous exception (ADR-012); `LoggingInterceptor` and `ObservabilityBridge` report stable error tokens rather than exception messages, and no headers or bodies; tokens, keys and passwords are `#[\SensitiveParameter]` | do not log request headers, payloads or response bodies | `aRefusedConnectionChainsTheCauseButNotTheUrl`, `secretsStayOutOfStackTraces`, `jsonRejectsAnInvalidBodyWithoutRepeatingIt`, `SmallInterceptorsTest::unaryFailureDiagnosticsNeverIncludeForeignExceptionText` and `unaryFailureDiagnosticsNeverIncludeComponentExceptionText`, `BridgesTest::foreignFailureDiagnosticsAreRedactedWithoutReplacingTheFailure` |
 | V16.4.1 log injection | 2 | names in messages are quoted with control characters neutralised | — | `ExceptionTest::quotedNamesCannotForgeALogLine` |
 | V16.5.2 external resource failures | 2 | `CircuitBreakerInterceptor` (or the contract bridge) rejects calls while a service fails; retries repeat a possibly processed request only for idempotent methods or with an `Idempotency-Key` | send `Idempotency-Key` only to services that honour it | `aRejectionBecomesCircuitOpenForTheService`, `RetryInterceptorTest::repeatsOnlyWhatIsSafeToRepeat`, `aTimeoutOfAPostIsNotRepeated` |
 | V15.1.2 SBOM | 2 | `composer.lock` committed; `composer sbom` writes CycloneDX 1.5; `composer security` audits both locks (see Supply Chain) | keep the application's own inventory | CI, `composer sbom` |
 
 The `fail-closed` test group explicitly selects request and credential injection,
-invalid timeout and byte budgets, unsupported stream methods, malformed or
-ambiguous media headers, oversize responses, timeouts, redirect refusal, and
-unsafe replay controls. Execute `kcode test --group=fail-closed`. The same
-controls also run in the full suites; a passing group is not a G6 verdict.
+endpoints that cannot form a URL, invalid timeout and byte budgets,
+unsupported stream methods, malformed or ambiguous media headers, oversize
+responses, timeouts, redirect refusal, unsafe replay controls, and calls
+refused by the circuit breaker and rate limiter bridges. Execute
+`kcode test --group=fail-closed`. The same controls also run in the full
+suites. The group is one of the checks of a release, not all of them.
 
 No secrets are committed: `kcode secret:scan` and its self-test run in CI.
 
@@ -124,21 +126,20 @@ mitigation, remediation plan, and expiry for any time-limited exception.
 An exception requires explicit owner approval, compensating controls and a
 review before expiry; it cannot waive a mandatory release gate. Dependency
 versions and updates are reviewed against these targets through both locked
-dependency audits and the candidate admission record. The stricter applicable
+dependency audits and the quality record of the release. The stricter applicable
 release policy and Specification §24.6 vulnerability handling take precedence;
 no blocking G6 finding is waived by an unexpired remediation target.
 
 This policy serves ASVS V15.1.1 and V15.2.1. The ordinary and unified Composer
 audits provide advisory evidence, not automatic evidence that every remediation
 deadline has been met. Record any outstanding advisory and its owner-governed
-deadline; unresolved mandatory-gate findings or incomplete reports still deny
-admission.
+deadline; an unresolved finding of a mandatory gate, or an incomplete report,
+still blocks a release.
 
-## POST event-stream candidate limits
+## POST event-stream limits
 
-The [admission review](docs/quality/POST-STREAM-ADMISSION.md) distinguishes
-development CI from the measured performance gate and owner-governed G6.
-ADR-013's scope does not establish absolute deadlines, cancellation while a
+[How the POST stream was verified](docs/quality/POST-STREAM-ADMISSION.md)
+records its checks. ADR-013's scope does not establish absolute deadlines, cancellation while a
 generator is retained, or remote charge cancellation. A partial or failed
 POST stream does not authorize a retry or prove that no charge occurred.
 
