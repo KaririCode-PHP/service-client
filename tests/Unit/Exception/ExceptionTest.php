@@ -99,6 +99,8 @@ final class ExceptionTest extends TestCase
         yield 'bodyCutShort' => [static fn(): ServiceClientException => TransportErrorException::bodyCutShort('users'), ScCode::TransportError, Runtime::class, '[SC_6420] Transport error calling service "users": the response body ended before its stated end.'];
         yield 'bodyFramingInvalid' => [static fn(): ServiceClientException => TransportErrorException::bodyFramingInvalid('users'), ScCode::TransportError, Runtime::class, '[SC_6420] Transport error calling service "users": the header fields or chunks of the response do not say where its body ends.'];
         yield 'statusMissing' => [static fn(): ServiceClientException => TransportErrorException::statusMissing('users'), ScCode::TransportError, Runtime::class, '[SC_6420] Transport error calling service "users": the response has no HTTP status code.'];
+        yield 'headersCutShort' => [static fn(): ServiceClientException => TransportErrorException::headersCutShort('users'), ScCode::TransportError, Runtime::class, '[SC_6420] Transport error calling service "users": the response ended inside its headers.'];
+        yield 'headerLineInvalid' => [static fn(): ServiceClientException => TransportErrorException::headerLineInvalid('users'), ScCode::TransportError, Runtime::class, '[SC_6420] Transport error calling service "users": the response has a line in its headers that is not a header.'];
         yield 'bodyNotRead' => [static fn(): ServiceClientException => TransportErrorException::bodyNotRead('users'), ScCode::TransportError, Runtime::class, '[SC_6420] Transport error calling service "users": the response body could not be read.'];
     }
 
@@ -143,6 +145,8 @@ final class ExceptionTest extends TestCase
         yield 'bodyCutShort' => [static fn(): Throwable => TransportErrorException::bodyCutShort('users'), ['service' => 'users']];
         yield 'bodyFramingInvalid' => [static fn(): Throwable => TransportErrorException::bodyFramingInvalid('users'), ['service' => 'users']];
         yield 'statusMissing' => [static fn(): Throwable => TransportErrorException::statusMissing('users'), ['service' => 'users']];
+        yield 'headersCutShort' => [static fn(): Throwable => TransportErrorException::headersCutShort('users'), ['service' => 'users']];
+        yield 'headerLineInvalid' => [static fn(): Throwable => TransportErrorException::headerLineInvalid('users'), ['service' => 'users']];
         yield 'bodyNotRead' => [static fn(): Throwable => TransportErrorException::bodyNotRead('users'), ['service' => 'users']];
         yield 'timeout' => [static fn(): Throwable => TimeoutException::timeout('payments', 2.5), ['service' => 'payments', 'seconds' => 2.5]];
         yield 'streamRejected' => [static fn(): Throwable => StreamRejectedException::streamRejected('events', 404), ['service' => 'events', 'status' => 404]];

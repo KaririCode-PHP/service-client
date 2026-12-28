@@ -18,15 +18,16 @@ use KaririCode\ServiceClient\Exception\TransportException;
  * for a HEAD, a 1xx, a 204 or a 304; the chunks up to the one of size zero
  * when the coding is chunked, which overrides a Content-Length; the bytes
  * that Content-Length states; with neither, what arrives until the server
- * closes. A body that stops before its end is a failure, never a shorter
- * answer, and so is one whose end has no single reading.
+ * closes. read() gives a unary body whole, lines() gives an event stream line
+ * by line as it arrives. A body that stops before its end is a failure, never
+ * a shorter answer, and so is one whose end has no single reading.
  *
  * With neither field the end cannot be proved, so a body cut short there is
  * returned as it is. PHP's own chunk filter hides a cut body and passes a
  * malformed chunk through, so this class replaces it (ADR-014).
  *
- * Preconditions: the stream comes from HttpStream::open(), which leaves a
- * chunked body in its chunks, and nothing of the body was read.
+ * Preconditions: the stream comes from HttpStream::open(), and nothing of the
+ * body was read.
  *
  * Thread-safety: belongs to the one answer it reads.
  *
@@ -52,10 +53,13 @@ final readonly class HttpResponseBody
     /** A chunk size that an integer holds, its extensions, which mean nothing here, and the line break. */
     private const string CHUNK_SIZE = '/\A0*([0-9A-Fa-f]{1,15})[ \t]*(?:;[^\r\n]*)?\r?\n\z/';
 
+    /** The bytes of a line of an event stream to read at once: a long line never reserves the whole limit. */
+    private const int FRAGMENT = 8192;
+
     /**
      * @param resource $stream  the answer, read past its header section
      * @param float    $timeout the seconds each read may take, for the failure to name
-     * @param int      $limit   the most bytes of body to keep
+     * @param int      $limit   the most bytes of body to keep, below PHP_INT_MAX
      */
     public function __construct(private mixed $stream, private string $service, private float $timeout, private int $limit) {}
 
@@ -70,21 +74,52 @@ final readonly class HttpResponseBody
             return '';
         }
 
-        // PHP warns of some connections that break during a read, and gives what had arrived.
-        $warnings = [];
-        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
-            $warnings[] = $message;
+        return $this->unbroken(function () use ($headers): string {
+            $body = '';
 
-            return true;
+            foreach ($this->pieces($headers) as $size) {
+                $body .= $size === null ? $this->untilTheServerCloses() : $this->bytes(length: $size, before: strlen($body));
+            }
+
+            return $body;
         });
+    }
 
-        try {
-            $body = $this->framed($headers);
-        } finally {
-            restore_error_handler();
+    /**
+     * The lines of the body, each as soon as it is complete, with its line break; the last one may have none.
+     *
+     * @param array<string, string> $headers
+     *
+     * @return \Generator<int, string>
+     *
+     * @throws TransportException When the body stops before its end, times out, has no readable end or exceeds the limit
+     */
+    public function lines(int $status, array $headers): \Generator
+    {
+        if ($status === 204) {
+            return;
         }
 
-        return $warnings === [] ? $body : throw TransportErrorException::bodyCutShort($this->service);
+        $line = '';
+        $fragments = $this->fragments($headers);
+        $next = static function () use ($fragments): ?string {
+            $fragments->next();
+
+            return $fragments->valid() ? $fragments->current() : null;
+        };
+
+        while (($fragment = $this->unbroken($next)) !== null) {
+            $line .= $fragment;
+
+            if (str_ends_with($fragment, "\n")) {
+                yield $line;
+                $line = '';
+            }
+        }
+
+        if ($line !== '') {
+            yield $line;
+        }
     }
 
     /**
@@ -103,28 +138,73 @@ final readonly class HttpResponseBody
         );
     }
 
-    /** @param array<string, string> $headers */
-    private function framed(array $headers): string
+    /**
+     * The sizes of the pieces the body comes in: each chunk, or the stated length; null for what arrives until the
+     * server closes. The caller reads each piece before it asks for the next.
+     *
+     * @param array<string, string> $headers
+     *
+     * @return \Generator<int, int|null>
+     */
+    private function pieces(array $headers): \Generator
     {
-        $coding = self::field($headers, 'Transfer-Encoding');
+        $coding = strtolower(self::field($headers, 'Transfer-Encoding') ?? '');
 
-        if ($coding !== null) {
-            return $this->coded(strtolower($coding));
+        if ($coding === 'chunked') {
+            yield from $this->chunks();
+
+            return;
         }
 
-        $length = self::field($headers, 'Content-Length');
+        if (str_contains($coding, 'chunked')) {
+            // Repeated, with a parameter or beside another coding: PHP and other readers disagree on where it ends.
+            $this->withoutOneEnd();
+        }
 
-        return $length === null ? $this->untilTheServerCloses() : $this->bytes($this->length($length));
+        $length = $coding === '' || $coding === 'identity' ? self::field($headers, 'Content-Length') : null;
+
+        yield $length === null ? null : $this->length($length);
     }
 
-    /** A coding that does not end in chunks leaves the end to the server; one under the chunks would come back as content. */
-    private function coded(string $coding): string
+    /**
+     * The body in parts that end at a line break, or where a piece of the body or a read ends. An empty part comes
+     * before the first read, for a caller that starts with next().
+     *
+     * @param array<string, string> $headers
+     *
+     * @return \Generator<int, string>
+     */
+    private function fragments(array $headers): \Generator
     {
-        return match (true) {
-            $coding === 'chunked' => $this->chunks(),
-            str_ends_with($coding, 'chunked') => $this->withoutOneEnd(),
-            default => $this->untilTheServerCloses(),
-        };
+        $kept = 0;
+        yield '';
+
+        foreach ($this->pieces($headers) as $size) {
+            $left = $size ?? PHP_INT_MAX;
+
+            while ($left > 0 && ($fragment = $this->fragment(most: min($left, min(self::FRAGMENT, $this->limit - $kept + 1)), ends: $size !== null)) !== '') {
+                $kept += strlen($fragment);
+                $left -= strlen($fragment);
+
+                if ($kept > $this->limit) {
+                    throw ResponseTooLargeException::responseTooLarge($this->service, $this->limit);
+                }
+
+                yield $fragment;
+            }
+        }
+    }
+
+    /** The next bytes, up to a line break or $most; fewer, or none, only where a body without a stated end closes. */
+    private function fragment(int $most, bool $ends): string
+    {
+        $fragment = $this->line($most);
+
+        if (str_ends_with($fragment, "\n") || strlen($fragment) === $most) {
+            return $fragment;
+        }
+
+        return $ends ? $this->interrupted() : $this->untilTheEnd($fragment);
     }
 
     /**
@@ -153,26 +233,26 @@ final readonly class HttpResponseBody
         return count($lengths) === 1 && preg_match(self::LENGTH, $lengths[0]) === 1 ? (int) $lengths[0] : $this->withoutOneEnd();
     }
 
-    /** The content of the chunks. The one of size zero ends it: the trailer section after it is not read. */
-    private function chunks(): string
+    /**
+     * The sizes of the chunks. The one of size zero ends them: the trailer section after it is not read.
+     *
+     * @return \Generator<int, int>
+     */
+    private function chunks(): \Generator
     {
-        $body = '';
-
         while (($size = $this->chunkSize()) > 0) {
-            $body .= $this->bytes(length: $size, before: strlen($body));
-            $break = (string) fgets($this->stream, 3);
+            yield $size;
+            $break = $this->line(2);
 
             if ($break !== "\r\n" && $break !== "\n") {
                 strlen($break) < 2 ? $this->interrupted() : $this->withoutOneEnd();
             }
         }
-
-        return $body;
     }
 
     private function chunkSize(): int
     {
-        $line = (string) fgets($this->stream, self::SIZE_LINE);
+        $line = $this->line(self::SIZE_LINE - 1);
 
         if (preg_match(pattern: self::CHUNK_SIZE, subject: $line, matches: $match) === 1) {
             return (int) hexdec($match[1]);
@@ -195,17 +275,52 @@ final readonly class HttpResponseBody
 
     private function untilTheServerCloses(): string
     {
-        $body = stream_get_contents($this->stream, $this->limit + 1);
+        $body = (string) stream_get_contents($this->stream, $this->limit + 1);
 
-        if ($body === false || $this->timedOut()) {
-            $this->interrupted();
+        return strlen($body) > $this->limit ? throw ResponseTooLargeException::responseTooLarge($this->service, $this->limit) : $this->untilTheEnd($body);
+    }
+
+    /** The bytes that arrived before the server closed: without that, more were to come. */
+    private function untilTheEnd(string $bytes): string
+    {
+        return match (true) {
+            $this->timedOut() => $this->interrupted(),
+            feof($this->stream) => $bytes,
+            default => throw TransportErrorException::bodyNotRead($this->service),
+        };
+    }
+
+    /** What arrives of a line, up to its break or $length bytes. */
+    private function line(int $length): string
+    {
+        return (string) fgets($this->stream, max(1, $length) + 1);
+    }
+
+    /**
+     * What $read gives, when no connection broke during it: PHP warns of some that do, and gives what had arrived.
+     *
+     * @template T of string|null
+     *
+     * @param \Closure(): T $read
+     *
+     * @return T
+     */
+    private function unbroken(\Closure $read): ?string
+    {
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        });
+
+        try {
+            $bytes = $read();
+        } finally {
+            restore_error_handler();
         }
 
-        if (strlen($body) > $this->limit) {
-            throw ResponseTooLargeException::responseTooLarge($this->service, $this->limit);
-        }
-
-        return $body;
+        return $warnings === [] ? $bytes : throw TransportErrorException::bodyCutShort($this->service);
     }
 
     /** The body stopped before its end: a read took too long, or the connection closed. */

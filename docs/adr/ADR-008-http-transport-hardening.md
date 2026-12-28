@@ -78,6 +78,13 @@ essence with no ambiguous singleton. No redirect or automatic reopening is
 introduced. This is an accepted requirement, not a statement that the
 currently released implementation already supports POST.
 
+### Amended by ADR-014 (2026-12-28)
+
+[ADR-014](ADR-014-a-body-ends-where-its-headers-say.md) replaces PHP's `http`
+wrapper with a socket that the package reads itself. It changes how decisions 2–4
+are met, not what they require: no code follows a redirect, the failure cause is the
+one the socket gives, and the status and headers come from the header section.
+
 ## Consequences
 
 ### Positive

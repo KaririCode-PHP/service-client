@@ -58,16 +58,13 @@ final class HttpTransportTest extends TestCase
 
     #[Test]
     #[Group('fail-closed')]
-    public function aStreamWithNoHttpWrapperMetadataHasNoSingletonHeader(): void
+    public function onlyAHeaderThatOccursOnceIsASingleton(): void
     {
-        $stream = fopen('php://temp', 'r+');
-        self::assertIsResource($stream);
+        $http = new HttpStream();
 
-        try {
-            self::assertNull(new HttpStream()->singletonHeader($stream, 'Content-Type'));
-        } finally {
-            fclose($stream);
-        }
+        self::assertNull($http->singletonHeader([], 'Content-Type'));
+        self::assertNull($http->singletonHeader(['Content-Type: a/b', 'content-type: a/b'], 'Content-Type'));
+        self::assertSame('a/b; c="d:e"', $http->singletonHeader(['Content-Type-Hint: x', 'content-type:a/b; c="d:e" '], 'Content-Type'));
     }
 
     #[Test]

@@ -67,6 +67,11 @@ previous exception, not in a caller-authored public message.
 | --- | --- |
 | A response body cut before its `Content-Length` or its last chunk was returned as complete | `TransportErrorException` (6420), or `TimeoutException` (6411) when a read took too long |
 | A body with two different lengths, a malformed length or a malformed chunk was returned | `TransportErrorException` (6420) |
+| A body whose `Transfer-Encoding` repeated `chunked`, or combined it with a parameter or another coding, was returned | `TransportErrorException` (6420), for an event stream too |
+| An answer that stopped or stalled inside its headers could be returned with status 200 and an empty or wrong body | `TransportErrorException` (6420), or `TimeoutException` (6411) when a read took too long |
+| An answer with a malformed header line was a `ConnectionFailedException` (6410), which `RetryInterceptor` may repeat | `TransportErrorException` (6420), which it does not repeat |
+| An event stream cut before its last chunk or its `Content-Length` ended like a complete one | the events that arrived, then `TransportErrorException` (6420) |
+| Bytes after the stated `Content-Length` were part of the body or event stream | they are not read |
 | An answer without an HTTP status was a response with status 0 | `TransportErrorException` (6420) |
 | A GET event stream that stalled inside a line gave a shortened event | `TimeoutException` (6411) |
 | `SseTransport` sent any other method as GET | `InvalidMethodException` (6471), unless POST is enabled |
@@ -74,6 +79,11 @@ previous exception, not in a caller-authored public message.
 | `NAN` as a setting of `CircuitBreakerInterceptor` or `RateLimitInterceptor` | `InvalidConfigurationException` (6490) |
 
 `RetryInterceptor` does not repeat a call that failed with 6420.
+
+The HTTP, GraphQL and Server-Sent Events transports no longer go through PHP's
+`http` stream wrapper. Check that `stream_socket_client()` is not in
+`disable_functions`. A tool that replaces the wrapper, such as a test recorder,
+does not see the calls: register a double of `Transport` instead.
 
 All in-package source, tests and tools are migrated. Consumer integration
 must be checked on their actual current branches before adoption; no inference

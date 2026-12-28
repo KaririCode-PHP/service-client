@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\ServiceClient\Core\Transport;
 
 use KaririCode\ServiceClient\Exception\TransportErrorException;
-use KaririCode\ServiceClient\Exception\TimeoutException;
 use KaririCode\ServiceClient\Exception\StreamRejectedException;
-use KaririCode\ServiceClient\Exception\ResponseTooLargeException;
 use KaririCode\ServiceClient\Exception\InvalidMethodException;
 use KaririCode\ServiceClient\Exception\InvalidConfigurationException;
 use KaririCode\ServiceClient\Contract\StreamingTransport;
@@ -27,11 +25,12 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * `last_event_id` metadata. A status outside 2xx or a content type other
  * than text/event-stream fails the stream, as the standard requires; the
  * read timeout (the request's, or PHP's default_socket_timeout) bounds
- * the silence between two reads, inside a line too. A stream that the
- * server cuts short ends like a complete one, without the event it was
- * sending: only the service's own last event tells them apart. Nothing
- * is sent until the caller iterates, and the connection closes when the
- * generator terminates.
+ * the silence between two reads, inside a line too. A stream in chunks or
+ * with a Content-Length that stops before its end fails after the events
+ * that arrived. With neither, a stream that the server cuts short ends like
+ * a complete one, without the event it was sending: only the service's own
+ * last event tells them apart. Nothing is sent until the caller iterates,
+ * and the connection closes when the generator terminates.
  * POST requires an explicit raw-byte budget, including line endings and
  * comments; no stream is automatically reopened. Its read timeout is an
  * idle timeout, not an end-to-end deadline.
@@ -62,7 +61,7 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * }
  * ```
  *
- * References: ADR-008; WHATWG HTML §9.2 (server-sent events).
+ * References: ADR-008, ADR-014; WHATWG HTML §9.2 (server-sent events).
  *
  * @see https://html.spec.whatwg.org/multipage/server-sent-events.html
  *
@@ -70,9 +69,6 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  */
 final readonly class SseTransport implements StreamingTransport
 {
-    /** Read bounded fragments of a line without preallocating the response ceiling. */
-    private const int READ_CHUNK_BYTES = 8192;
-
     public function __construct(
         private HttpStream $http = new HttpStream(),
         private SseParser $parser = new SseParser(),
@@ -90,20 +86,20 @@ final readonly class SseTransport implements StreamingTransport
         $method = strtoupper($request->method);
         $limit = $this->responseLimit($method);
         [$outgoing, $body] = $this->prepare($request, $method);
-        [$stream, $status] = $this->http->open(request: $outgoing, method: $method, body: $body, timeout: $request->timeoutSeconds);
+        [$stream, $status, $headers, $headerLines] = $this->http->open(request: $outgoing, method: $method, body: $body, timeout: $request->timeoutSeconds);
 
         try {
             if ($status < 200 || $status > 299) {
                 throw StreamRejectedException::streamRejected($request->service, $status);
             }
 
-            if ($this->contentType($this->http->singletonHeader($stream, 'Content-Type')) !== 'text/event-stream') {
+            if ($this->contentType($this->http->singletonHeader($headerLines, 'Content-Type')) !== 'text/event-stream') {
                 throw TransportErrorException::notAnEventStream($request->service);
             }
 
-            $this->http->decodeChunks($stream);
+            $lines = new HttpResponseBody(stream: $stream, service: $request->service, timeout: HttpStream::seconds($request->timeoutSeconds), limit: $limit)->lines(status: $status, headers: $headers);
 
-            foreach ($this->parser->events($limit === null ? $this->lines($stream, $request) : $this->boundedLines(stream: $stream, request: $request, limit: $limit)) as [$type, $data, $id]) {
+            foreach ($this->parser->events($lines) as [$type, $data, $id]) {
                 yield new ServiceResponse(statusCode: $status, body: $data, metadata: ['event_type' => $type, 'last_event_id' => $id]);
             }
         } finally {
@@ -117,11 +113,11 @@ final readonly class SseTransport implements StreamingTransport
         return $protocol === Protocol::Sse;
     }
 
-    /** @return int|null A null ceiling preserves the existing GET stream contract. */
-    private function responseLimit(string $method): ?int
+    /** The bytes a stream may bring; a GET stream has no limit that a connection could reach. */
+    private function responseLimit(string $method): int
     {
         if ($method === 'GET') {
-            return null;
+            return PHP_INT_MAX - 1;
         }
 
         if ($method !== 'POST' || $this->maxPostResponseBytes === null) {
@@ -177,74 +173,5 @@ final readonly class SseTransport implements StreamingTransport
         }
 
         return $quoted;
-    }
-
-    /**
-     * @param resource $stream
-     *
-     * @return \Generator<int, string>
-     *
-     * @throws TransportException When a read times out
-     */
-    private function lines($stream, ServiceRequest $request): \Generator
-    {
-        while (($line = fgets($stream)) !== false) {
-            // A read that times out returns the part of the line it has.
-            $this->assertNoTimeout($stream, $request);
-            yield $line;
-        }
-
-        $this->assertNoTimeout($stream, $request);
-    }
-
-    /**
-     * @param resource $stream
-     *
-     * @return \Generator<int, string>
-     */
-    private function boundedLines($stream, ServiceRequest $request, int $limit): \Generator
-    {
-        $remaining = $limit;
-        $line = '';
-        // Read one byte past the remaining ceiling when needed, never reserve
-        // the configured ceiling itself. Complete long lines are reassembled.
-        while (true) {
-            if ($remaining < 0 || $remaining > PHP_INT_MAX - 2) {
-                throw ResponseTooLargeException::responseTooLarge($request->service, $limit);
-            }
-
-            $chunk = fgets($stream, min($remaining + 2, self::READ_CHUNK_BYTES + 1));
-            if ($chunk === false) {
-                break;
-            }
-
-            if (strlen($chunk) > $remaining) {
-                throw ResponseTooLargeException::responseTooLarge($request->service, $limit);
-            }
-
-            $remaining -= strlen($chunk);
-            $this->assertNoTimeout($stream, $request);
-            $line .= $chunk;
-            if (str_ends_with($chunk, "\n")) {
-                yield $line;
-                $line = '';
-            }
-        }
-
-        $this->assertNoTimeout($stream, $request);
-        if (!feof($stream)) {
-            throw TransportErrorException::bodyNotRead($request->service);
-        }
-        if ($line !== '') {
-            yield $line;
-        }
-    }
-
-    /** @param resource $stream */
-    private function assertNoTimeout($stream, ServiceRequest $request): void
-    {
-        if (stream_get_meta_data($stream)['timed_out']) {
-            throw TimeoutException::timeout($request->service, $request->timeoutSeconds ?? (float) ini_get('default_socket_timeout'));
-        }
     }
 }

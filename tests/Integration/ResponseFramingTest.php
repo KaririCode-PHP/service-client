@@ -111,6 +111,7 @@ final class ResponseFramingTest extends TestCase
     {
         yield 'a length' => ["HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello", 'hello'];
         yield 'a repeated length' => ["HTTP/1.1 200 OK\r\nContent-Length: 5\r\nContent-Length: 5\r\n\r\nhello", 'hello'];
+        yield 'a length with more bytes after it' => ["HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello world", 'hello'];
         yield 'an empty body' => ["HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n", ''];
         yield 'chunks' => [self::CHUNKED . "5\r\nhello\r\nA;name=value\r\n big world\r\n0\r\n\r\n", 'hello big world'];
         yield 'chunks named in another case' => ["HTTP/1.1 200 OK\r\ntransfer-encoding:Chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n", 'hello'];
@@ -257,6 +258,6 @@ final class ResponseFramingTest extends TestCase
     {
         self::assertNotNull(self::$server);
 
-        return new ServiceRequest(service: 'svc', method: $method, protocol: $protocol, headers: $answer, metadata: ['_endpoint' => 'http://' . self::$server->address]);
+        return new ServiceRequest(service: 'svc', method: $method, protocol: $protocol, headers: $answer, metadata: ['_endpoint' => self::$server->uri]);
     }
 }

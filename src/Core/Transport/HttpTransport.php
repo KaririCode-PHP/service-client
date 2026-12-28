@@ -16,12 +16,12 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Sends a request over HTTP/1.1 with PHP's http stream wrapper, without
+ * Sends a request over HTTP/1.1 with PHP's stream sockets, without
  * ext-curl. A string payload goes as it is (application/octet-stream
  * unless the request sets Content-Type), any other payload as JSON
  * (application/json). The read timeout is the request's, or the default.
- * The body is read to the end that the response headers state (ADR-014):
- * one that stops before it, or is longer than the size limit, is refused.
+ * The answer is read to the end that its headers state (ADR-014): one that
+ * stops before it, or has a body longer than the size limit, is refused.
  * 4xx and 5xx statuses are responses; 3xx responses are returned, not
  * followed (ADR-008).
  *
@@ -50,10 +50,9 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * }
  * ```
  *
- * References: ADR-002, ADR-008; RFC 9110; RFC 9112 (HTTP/1.1); PHP
- * manual, "HTTP context options".
+ * References: ADR-002, ADR-008, ADR-014; RFC 9110; RFC 9112 (HTTP/1.1).
  *
- * @see https://www.php.net/manual/en/context.http.php
+ * @see https://www.rfc-editor.org/rfc/rfc9112
  *
  * @api
  */

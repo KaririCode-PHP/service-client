@@ -36,9 +36,17 @@ follows [Semantic Versioning](https://semver.org/).
   `maxPostResponseBytes` is set, with `InvalidMethodException`; 5.x sent them as
   GET. It also refuses a repeated or
   ambiguous Content-Type, and types that only start with `text/event-stream`.
-- `HttpTransport` and `GraphqlTransport` fail where 5.x returned an incomplete
-  body or status 0: see *Fixed*. So does a server that states a
-  longer `Content-Length` than it sends.
+- `HttpTransport`, `GraphqlTransport` and `SseTransport` fail where 5.x returned
+  an incomplete answer, a shortened event stream or status 0: see *Fixed*. So does
+  a server that states a longer `Content-Length` than it sends.
+- An answer that stops inside its headers, or has a malformed header line, is a
+  `TransportErrorException` (6420), which `RetryInterceptor` does not repeat. 5.x
+  returned some of them as complete and reported others as a failed connection.
+- The HTTP, GraphQL and Server-Sent Events transports open the socket themselves
+  instead of going through PHP's `http` stream wrapper. They need
+  `stream_socket_client()`, no longer need `allow_url_fopen`, and do not pass
+  through a replacement of the wrapper, such as a test recorder. The request on the
+  wire is the same.
 - Timeouts, and the multiplier and jitter of `Backoff`, must be finite: `INF`
   and `NAN` are refused with `InvalidConfigurationException`.
 - `CircuitBreakerInterceptor` and `RateLimitInterceptor` refuse `NAN` as an open
@@ -62,7 +70,8 @@ follows [Semantic Versioning](https://semver.org/).
 - The branch alias of `main` is `6.x-dev`.
 
 - The `fail-closed` test group also covers calls refused by the circuit breaker
-  and the rate limiter bridge, and endpoints that cannot form a URL.
+  and the rate limiter bridge, endpoints that cannot form a URL, and answers cut or
+  stalled at any point, over plain TCP and TLS.
 
 - Development only: CI runs KaririCode DevKit 1.14.1 and verifies its signature
   and build attestation.
@@ -76,8 +85,25 @@ follows [Semantic Versioning](https://semver.org/).
 - `HttpTransport` and `GraphqlTransport` refuse a response body that ends before
   its `Content-Length` or its last chunk with `TransportErrorException` (6420).
   5.x returned the part that had arrived as a complete response. A body whose
-  length or chunks are contradictory or malformed is refused too
+  length or chunks are contradictory or malformed is refused too, and so is one
+  whose `Transfer-Encoding` repeats `chunked` or combines it with anything else
   ([ADR-014](docs/adr/ADR-014-a-body-ends-where-its-headers-say.md)).
+- An answer that stalls inside its headers is a `TimeoutException`. 5.x could
+  return status 200 with the late headers as the body, or with a header cut in two.
+- An answer whose connection closes inside its headers is refused. 5.x could
+  return it with status 200 and an empty body.
+- An event stream in chunks, or with a `Content-Length`, that stops before its end
+  gives the events that arrived and then a `TransportErrorException`. 5.x ended it
+  like a complete stream. The framings refused for a body are refused here too.
+- Bytes after the stated `Content-Length` or the last chunk are not read. 5.x
+  returned what followed a `Content-Length` as part of the body or stream.
+- An event stream in chunks gives each event when it arrives. PHP's chunk filter
+  could hold an event back until more data came or the read timed out.
+- An event stream without a timeout of its own that gets no answer within PHP's
+  `default_socket_timeout` ends with `TimeoutException`, not
+  `ConnectionFailedException`.
+- More than one interim answer (1xx) before the final one is passed over. 5.x
+  returned the second one as the response.
 - An answer without an HTTP status is a `TransportErrorException`, not a response
   with status 0.
 - An event stream opened by GET that stalls inside a line ends with

@@ -136,8 +136,8 @@ Another protocol library implements `Transport`, `StreamingTransport` or
 
 ## Requirements
 
-- PHP 8.4 or later, with `allow_url_fopen` on for the HTTP, GraphQL and Server-Sent
-  Events transports, and ext-openssl for TLS endpoints.
+- PHP 8.4 or later, with `stream_socket_client()` enabled for the HTTP, GraphQL and
+  Server-Sent Events transports, and ext-openssl for TLS endpoints.
 - `kariricode/contract` (interfaces only) and `kariricode/exception` 2.x or 3.x.
   Composer installs both.
 - Optional: `kariricode/circuit-breaker` and `kariricode/rate-limiter`, for
@@ -345,10 +345,10 @@ Configure its failure classifier accordingly.
 
 | Transport | Protocol | Notes |
 |---|---|---|
-| `HttpTransport` | Http | PHP streams; read timeout from the request or `defaultTimeoutSeconds`; bodies up to `maxResponseBytes` (16 MiB); a body that stops before its `Content-Length` or last chunk fails |
+| `HttpTransport` | Http | PHP streams; read timeout from the request or `defaultTimeoutSeconds`; bodies up to `maxResponseBytes` (16 MiB); an answer that stops inside its headers, or before its `Content-Length` or last chunk, fails |
 | `GraphqlTransport` | GraphQL | POSTs the query envelope through an HTTP transport; `data` becomes the body, errors go to `graphql_errors` metadata, the HTTP status is kept |
 | `GrpcTransport` | Grpc | Calls your invoker with the target (`host:port`), method, message and metadata; maps the gRPC status to HTTP; the invoker sets its own deadline and channel credentials |
-| `SseTransport` | Sse | Fails on a status outside 2xx or a content type other than `text/event-stream`; events carry `event_type` and `last_event_id` |
+| `SseTransport` | Sse | Fails on a status outside 2xx or a content type other than `text/event-stream`; events carry `event_type` and `last_event_id`; a stream that stops before its `Content-Length` or last chunk fails after the events that arrived |
 | `WebSocketTransport` | WebSocket | Opens channels through your factory (Amp, Ratchet, Swoole) |
 
 `SseTransport` opens a stream by GET. A POST, for APIs that stream the answer to a
@@ -380,8 +380,8 @@ $transports->registerTransport(new GrpcTransport(
 
 - A read timeout bounds silence, not the total time of a call or a stream. There is no end-to-end deadline and no way to interrupt a blocked read: supervise long work from the caller ([ADR-013](docs/adr/ADR-013-bounded-post-event-stream.md)).
 - An event stream opened by GET has no byte limit; only the POST form has one ([ADR-013](docs/adr/ADR-013-bounded-post-event-stream.md)).
-- Response headers have no limit of their own. PHP's stream wrapper reads them all before `maxResponseBytes` or the POST limit applies, so only PHP's `memory_limit` bounds them: a hostile service that sends endless headers ends the worker with a fatal error. Reach a service you do not trust through a proxy that limits headers ([ADR-014](docs/adr/ADR-014-a-body-ends-where-its-headers-say.md)).
-- A body with neither `Content-Length` nor chunks, and an event stream, end when the server closes the connection. When the server cuts one short, you get the part that arrived and no error. Check the format, a checksum or the last event the service promises when that matters ([ADR-014](docs/adr/ADR-014-a-body-ends-where-its-headers-say.md)).
+- Response headers have no limit of their own. `maxResponseBytes` and the POST limit count the body alone, so only PHP's `memory_limit` bounds the headers: a hostile service that sends endless headers ends the worker with a fatal error. Reach a service you do not trust through a proxy that limits headers ([ADR-014](docs/adr/ADR-014-a-body-ends-where-its-headers-say.md)).
+- A body or an event stream with neither `Content-Length` nor chunks ends when the server closes the connection. When the server cuts one short, you get the part that arrived and no error. Check the format, a checksum or the last event the service promises when that matters ([ADR-014](docs/adr/ADR-014-a-body-ends-where-its-headers-say.md)).
 - The HTTP transport speaks HTTP/1.1 and opens a connection for each call. It has no connection reuse, no HTTP/2 and no parallel calls. For those, wrap another HTTP client in a `Transport` ([ADR-008](docs/adr/ADR-008-http-transport-hardening.md)).
 - gRPC is unary only, and the package contains no WebSocket handshake or framing: both come from the library you plug in ([ADR-002](docs/adr/ADR-002-protocol-enum.md)). Your gRPC function receives neither the timeout nor the endpoint's `tls` setting: set the deadline and the channel credentials in it. Your WebSocket factory receives both with the request, in `timeoutSeconds` and the `_tls` metadata, and applies them itself.
 - `CircuitBreakerInterceptor` and `RateLimitInterceptor` keep their state in one process. Under PHP-FPM that is one request, so use the bridges there ([ADR-007](docs/adr/ADR-007-resilience-and-auth-on-contracts.md)).
@@ -407,7 +407,7 @@ ADRs in [docs/adr](docs/adr), the component specification in
 Every exception implements `ServiceClientException` and carries an
 `ScCode`; messages start with `[SC_<code>]` and never hold header
 values, payloads, bodies, URLs or a rejected value; the reasons PHP's
-JSON functions and stream wrapper give are in the previous exception.
+JSON and stream functions give are in the previous exception.
 Each named constructor states one rule and sets typed data that a
 handler reads instead of the message: `$service`, `$component`,
 `$header`, `$seconds`, `$status`, `$limit`… (ADR-012).
@@ -447,7 +447,7 @@ The ASVS 5.0 requirements, one by one, with the tests behind them:
 The 59 public types tagged `@api` are covered: within 6.x, a release does not
 remove or rename a public type, method, property, constant or enum case, and
 does not change a signature in a way that breaks a caller (KaririCode
-Specification §32.3). The four `@internal` types may change in any release.
+Specification §32.3). The six `@internal` types may change in any release.
 Message texts, performance and cache or serialized formats are not part of the
 promise.
 

@@ -182,7 +182,7 @@ final class HttpTransportTest extends TestCase
     {
         $server = proc_open(
             command: [PHP_BINARY, dirname(__DIR__) . '/Fixture/tls-untrusted.php'],
-            descriptor_spec: [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']],
+            descriptor_spec: [0 => ['null'], 1 => ['pipe', 'w'], 2 => ['null']],
             pipes: $pipes,
         );
         self::assertIsResource($server);
@@ -199,6 +199,30 @@ final class HttpTransportTest extends TestCase
         } finally {
             fclose($pipes[1]);
             self::assertSame(0, proc_close($server));
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function rejectsATrustedPeerWithAnotherName(): void
+    {
+        $server = RawServer::startTls()->trust();
+        $request = static fn(string $endpoint): ServiceRequest => new ServiceRequest(
+            service: 'svc',
+            method: 'GET',
+            protocol: Protocol::Http,
+            headers: RawServer::answer(["HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"]),
+            metadata: ['_endpoint' => $endpoint],
+        );
+
+        try {
+            self::assertSame('ok', $this->send($request($server->uri))->body);
+
+            $this->expectException(TransportException::class);
+            $this->expectExceptionCode(6410);
+            $this->send($request(str_replace('localhost', '127.0.0.1', $server->uri)));
+        } finally {
+            $server->stop();
         }
     }
 
