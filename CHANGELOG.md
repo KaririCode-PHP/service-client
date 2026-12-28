@@ -116,7 +116,7 @@ follows [Semantic Versioning](https://semver.org/).
   503 was lost.
 - Accumulate response header lines by append rather than rebuilding the
   accumulated list for every header (Specification §13.3, KC-PERF-007).
-  Retain the status-line reset and repeated-header ordering.
+  Repeated headers keep their order.
 - Keep SSE event parsing within the Specification 4.10.1 cognitive complexity budget, preserving last-event-ID validation and lazy delivery.
 - Reject repeated event-stream Content-Type headers before combining header values,
   including malformed quoted parameters spanning two occurrences. Reject non-finite
