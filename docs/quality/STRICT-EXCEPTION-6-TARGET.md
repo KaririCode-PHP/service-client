@@ -240,3 +240,25 @@ An earlier combined unit-only invocation stopped with exit code 7; no
 coverage from that incomplete invocation contributes to these results.
 The coverage record successor changes documentation only and must obtain
 its own exact hosted CI and independent security receipt.
+
+### Released dependency compatibility
+
+The runtime and coverage record above passed the exact hosted PR CI
+[52222297459](https://github.com/KaririCode-PHP/service-client/actions/runs/52222297459)
+at `99a64e910d6740a5994100b5f0356cb5c4f5f3be`. Exception 3.0.0 and
+Contract 2.17.3 are now released. The former `^2.1` constraint would prevent
+applications adopting Exception 3.0.0 from resolving Service Client 6.0.0.
+The successor permits `^2.1 || ^3.0` without removing the previous lane.
+Composer 2.11.4 resolved these exact published versions in an offline
+cached-metadata dry run. The dependency lock refresh changes only the
+content hash, retaining Exception 2.1.10 and Contract 2.16.0.
+
+In an isolated copy of the same tracked Service Client source, the complete
+released Exception v3.0.0 (`23537b11467fea7427a03f821bc7e99fbe394862`)
+and Contract v2.17.3 (`164b0efea7bbc49ad2a3996403176c5dca50af55`)
+dist source trees replaced the two installed dependency directories. The
+real DevKit 1.14.2 test suite on PHP 8.4.29 passed 498 tests and 6,072
+assertions; PHPStan max and Psalm level 1 passed. This is a separate
+source compatibility experiment, not a claim that the original lock
+contains the new versions or that final G6 has passed. The previous
+locked lane and exact hosted checks remain required for the successor.

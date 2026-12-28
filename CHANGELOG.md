@@ -6,6 +6,9 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Allow the released Exception 3.0 API alongside the existing Exception 2.x
+  constraint, retaining the lowest locked dependency lane.
+
 - Reject non-finite retry backoff settings and saturate exponential delays
   at the exact integer cap, including extreme values.
 - Align the development branch alias with the approved 6.0 major target.

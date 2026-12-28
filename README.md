@@ -65,7 +65,8 @@ verified signed release; see the [current evidence](docs/quality/STRICT-EXCEPTIO
 ## Requirements
 
 PHP 8.4 or later. Runtime dependencies: `kariricode/contract` (interfaces
-only) and `kariricode/exception`.
+only) and `kariricode/exception` (compatible with versions 2.x and 3.x;
+the committed lock retains the tested lowest dependency lane).
 
 ## Installation
 
