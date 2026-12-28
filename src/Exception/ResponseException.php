@@ -13,8 +13,8 @@ use KaririCode\Exception\RuntimeException as RuntimeBase;
 /**
  * Reports a response that breaks its format: a body that is not the JSON
  * that `ServiceResponse::json()` or GraphqlTransport expect. The peer is
- * at fault, not the caller; the message gives the decoder's reason, never
- * the body.
+ * at fault, not the caller; the decoder's reason is in the previous
+ * exception, and the message never holds the body.
  *
  * Family Runtime, a fault of the server (ADR-011): an edge answers 500, or
  * 503 with a delay, with a generic text, never the decoder's reason. It
