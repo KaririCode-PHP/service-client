@@ -81,8 +81,6 @@ final readonly class RetryInterceptor implements Interceptor
     /** Methods whose repetition has the same effect as one request (RFC 9110 §9.2.2). */
     private const array IDEMPOTENT_METHODS = ['GET', 'HEAD', 'PUT', 'DELETE', 'OPTIONS', 'TRACE', 'QUERY'];
 
-    /** Transport failures repeated when the request is safe to repeat. */
-
     /** The IMF-fixdate of an HTTP-date, always in GMT (RFC 9110 §5.6.7); PHP 8.5 deprecates DATE_RFC7231. */
     private const string IMF_FIXDATE = 'D, d M Y H:i:s \G\M\T';
 
