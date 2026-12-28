@@ -17,6 +17,7 @@ use KaririCode\ServiceClient\Tests\Unit\Double\FakeClock;
 use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -31,6 +32,7 @@ final class CircuitBreakerInterceptorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function opensAfterTheThresholdOfServerErrors(): void
     {
         $breaker = $this->breaker(threshold: 3);
@@ -155,6 +157,7 @@ final class CircuitBreakerInterceptorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aFailedTrialReopensTheCircuit(): void
     {
         $breaker = $this->breaker(threshold: 3, openSeconds: 5.0);
@@ -170,9 +173,10 @@ final class CircuitBreakerInterceptorTest extends TestCase
     }
 
     #[Test]
-    public function rejectsAThresholdBelowOneOrADurationOfZero(): void
+    #[Group('fail-closed')]
+    public function rejectsAThresholdBelowOneOrADurationThatIsNotPositive(): void
     {
-        foreach ([[0, 30.0], [5, 0.0]] as [$threshold, $seconds]) {
+        foreach ([[0, 30.0], [5, 0.0], [1, NAN]] as [$threshold, $seconds]) {
             try {
                 new CircuitBreakerInterceptor(failureThreshold: $threshold, openDurationSeconds: $seconds);
                 self::fail('the settings must be rejected');

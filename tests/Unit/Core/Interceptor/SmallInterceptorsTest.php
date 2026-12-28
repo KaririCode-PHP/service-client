@@ -334,9 +334,10 @@ final class SmallInterceptorsTest extends TestCase
     }
 
     #[Test]
-    public function theBucketRejectsAnEmptyCapacityOrRate(): void
+    #[Group('fail-closed')]
+    public function theBucketRejectsACapacityBelowOneOrARateThatIsNotPositive(): void
     {
-        foreach ([[0.5, 1.0], [1.0, 0.0]] as [$capacity, $rate]) {
+        foreach ([[0.5, 1.0], [1.0, 0.0], [NAN, 1.0], [1.0, NAN]] as [$capacity, $rate]) {
             try {
                 new RateLimitInterceptor(maxTokens: $capacity, refillRate: $rate);
                 self::fail('the settings must be rejected');

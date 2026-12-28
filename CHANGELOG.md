@@ -10,6 +10,9 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Breaking changes
 
+- `CircuitBreakerInterceptor` and `RateLimitInterceptor` refuse `NAN` as an open
+  duration, a capacity or a refill rate with `InvalidConfigurationException`. The
+  breaker never rejected a call with it, and the limiter never waited.
 - Implement the strict exception shape deferred in ADR-012: each concrete
   exception is final, has a private constructor and carries one stable code.
   Group names remain catch markers, not construction APIs. Remove deprecated
@@ -32,9 +35,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 - The branch alias of `main` is `6.x-dev`.
 
-- The `fail-closed` test group also covers calls refused by
-  `CircuitBreakerBridge` and `RateLimiterBridge`, and endpoints that cannot
-  form a URL.
+- The `fail-closed` test group also covers calls refused by the circuit breaker
+  and the rate limiter bridge, and endpoints that cannot form a URL.
 
 - Adopt the signed DevKit 1.14.1 and its first-party E-099
   cognitive complexity checks without weakening the existing thresholds.

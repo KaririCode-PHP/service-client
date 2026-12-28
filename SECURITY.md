@@ -86,7 +86,8 @@ The `fail-closed` test group explicitly selects request and credential injection
 endpoints that cannot form a URL, invalid timeout and byte budgets,
 unsupported stream methods, malformed or ambiguous media headers, oversize
 responses, timeouts, redirect refusal, unsafe replay controls, and calls
-refused by the circuit breaker and rate limiter bridges. Execute
+refused by the built-in circuit breaker and by the circuit breaker and rate
+limiter bridges. Execute
 `kcode test --group=fail-closed`. The same controls also run in the full
 suites. The group is one of the checks of a release, not all of them.
 

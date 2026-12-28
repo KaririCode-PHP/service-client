@@ -86,7 +86,7 @@ final class CircuitBreakerInterceptor implements Interceptor
         private readonly float $openDurationSeconds = 30.0,
         ?\Closure $clock = null,
     ) {
-        if ($failureThreshold < 1 || $openDurationSeconds <= 0.0) {
+        if ($failureThreshold < 1 || !($openDurationSeconds > 0.0)) {
             throw InvalidConfigurationException::circuitBreakerSettingsInvalid();
         }
 

@@ -77,7 +77,7 @@ final class RateLimitInterceptor implements Interceptor
         ?\Closure $clock = null,
         ?\Closure $sleep = null,
     ) {
-        if ($maxTokens < 1.0 || $refillRate <= 0.0) {
+        if (!($maxTokens >= 1.0 && $refillRate > 0.0)) {
             throw InvalidConfigurationException::rateLimitSettingsInvalid();
         }
 
