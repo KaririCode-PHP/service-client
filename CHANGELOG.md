@@ -51,6 +51,9 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `RetryInterceptor` ignores a `Retry-After` header that contains a NUL byte and
+  waits the backoff. Such a header made PHP throw a `ValueError`, and the 429 or
+  503 was lost.
 - Accumulate response header lines by append rather than rebuilding the
   accumulated list for every header (Specification §13.3, KC-PERF-007).
   Retain the status-line reset and repeated-header ordering.

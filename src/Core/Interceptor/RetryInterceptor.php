@@ -206,6 +206,11 @@ final readonly class RetryInterceptor implements Interceptor
             return (int) $value * 1000;
         }
 
+        // PHP throws a ValueError for a date with a NUL byte.
+        if (str_contains($value, "\0")) {
+            return null;
+        }
+
         $date = \DateTimeImmutable::createFromFormat(format: self::IMF_FIXDATE, datetime: $value, timezone: new \DateTimeZone('UTC'));
 
         return $date === false ? null : max(0, ($date->getTimestamp() - time()) * 1000);

@@ -19,6 +19,7 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class RetryInterceptorTest extends TestCase
@@ -266,9 +267,11 @@ final class RetryInterceptorTest extends TestCase
     }
 
     #[Test]
-    public function anInvalidRetryAfterFallsBackToTheBackoff(): void
+    #[TestWith(['soon'])]
+    #[TestWith(["Mon\0x"])]
+    public function anInvalidRetryAfterFallsBackToTheBackoff(string $retryAfter): void
     {
-        $transport = new RecordingTransport(new ServiceResponse(statusCode: 503, body: null, headers: ['Retry-After' => 'soon']), new ServiceResponse(statusCode: 200, body: 'ok'));
+        $transport = new RecordingTransport(new ServiceResponse(statusCode: 503, body: null, headers: ['Retry-After' => $retryAfter]), new ServiceResponse(statusCode: 200, body: 'ok'));
 
         $this->retry()->intercept(ServiceRequest::http('svc', 'GET', '/'), $transport->send(...));
 
