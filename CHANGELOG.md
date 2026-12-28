@@ -10,14 +10,40 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Breaking changes
 
+- `ConfigurationException`, `TransportException` and `RequestException` are
+  interfaces now. A `catch` of them still works. They cannot be constructed,
+  and their factories moved to one final class per code, such as
+  `TimeoutException` and `InvalidHeaderException`. The codes do not change.
+  The [migration record](docs/quality/STRICT-EXCEPTION-6-TARGET.md) lists every
+  replacement.
+- The data of a failure (`$service`, `$status`, `$limit`, `$seconds`,
+  `$component`, `$header`…) belongs to the concrete class: catch that class
+  before you read it.
+- The public exception constructors and the factories deprecated in 5.1.0 are
+  removed: `invalidConfiguration()`, `invalidEndpoint()`, `connectionFailed()`,
+  `transportError()`, `invalidHeader()`, `invalidMethod()`,
+  `payloadNotEncodable()` and `notDecodable()`.
+- `ResponseException` belongs to the Runtime family only; a `catch` of the
+  Protocol family no longer catches it.
+- `RetryInterceptor` repeats `ConnectionFailedException` and
+  `TimeoutException`. A custom transport must throw one of them for its failure
+  to be retried.
+- `LoggingInterceptor` and `ObservabilityBridge` report a failure as a token,
+  such as `SC_6411` or `external_failure`, instead of the exception's message.
+  Update log searches and alerts that match the old text. An exception thrown by
+  the logger of `LoggingInterceptor` no longer reaches the caller.
+- `SseTransport` refuses every method but GET, and POST when
+  `maxPostResponseBytes` is set, with `InvalidMethodException`; 5.x sent them as
+  GET. It also refuses a repeated or
+  ambiguous Content-Type, and types that only start with `text/event-stream`.
+- `HttpTransport` and `GraphqlTransport` fail where 5.x returned an incomplete
+  body or status 0: see *Fixed*. So does a server that states a
+  longer `Content-Length` than it sends.
+- Timeouts, and the multiplier and jitter of `Backoff`, must be finite: `INF`
+  and `NAN` are refused with `InvalidConfigurationException`.
 - `CircuitBreakerInterceptor` and `RateLimitInterceptor` refuse `NAN` as an open
   duration, a capacity or a refill rate with `InvalidConfigurationException`. The
   breaker never rejected a call with it, and the limiter never waited.
-- Implement the strict exception shape deferred in ADR-012: each concrete
-  exception is final, has a private constructor and carries one stable code.
-  Group names remain catch markers, not construction APIs. Remove deprecated
-  caller-authored message factories and the obsolete dual Protocol/Runtime
-  response family. No previously allocated SC code changes.
 
 ### Added
 
@@ -38,14 +64,8 @@ follows [Semantic Versioning](https://semver.org/).
 - The `fail-closed` test group also covers calls refused by the circuit breaker
   and the rate limiter bridge, and endpoints that cannot form a URL.
 
-- Adopt the signed DevKit 1.14.1 and its first-party E-099
-  cognitive complexity checks without weakening the existing thresholds.
-  Remove the abandoned cognitive complexity tool from the engineering lock.
-
-- Development CI verifies the signed DevKit 1.14.1 PHAR and
-  build attestation, using a step-local read-only credential only for tag
-  metadata. Existing conformance declarations, dependency locks, mandatory
-  gates and the performance tolerance remain unchanged.
+- Development only: CI runs KaririCode DevKit 1.14.1 and verifies its signature
+  and build attestation.
 
 - Recalibrate the call instruction baseline solely on the signed v5.1.1
   reference source for PHP 8.4.29, with its original workload, modes, locks
@@ -71,9 +91,6 @@ follows [Semantic Versioning](https://semver.org/).
 - Accumulate response header lines by append rather than rebuilding the
   accumulated list for every header (Specification §13.3, KC-PERF-007).
   Retain the status-line reset and repeated-header ordering.
-- Keep optional logging diagnostics independent of execution results. The unary
-  error context reports a stable code token or a generic external-failure token
-  instead of exception text; the original exception is rethrown unchanged.
 - Keep SSE event parsing within the Specification 4.10.1 cognitive complexity budget, preserving last-event-ID validation and lazy delivery.
 - Reject repeated event-stream Content-Type headers before combining header values,
   including malformed quoted parameters spanning two occurrences. Reject non-finite
@@ -94,6 +111,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Documentation
 
+- README and SECURITY.md say that a gRPC invoker receives neither the timeout nor
+  the `tls` setting, and that only PHP's `memory_limit` bounds response headers.
 - The README opens with what the library is for, its use cases and its feature
   families (Specification 4.11.0 §17.2, E-101). *Limits* now names the state kept
   per process, the missing connection reuse and the reading of a 503.

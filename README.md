@@ -453,6 +453,7 @@ promise.
 
 6.0 breaks with 5.x in its exceptions: each code has its own class, the group
 names are interfaces to catch, and a malformed response is a Runtime failure.
+It also refuses answers and settings that 5.x accepted, such as a body cut short.
 The [migration record](docs/quality/STRICT-EXCEPTION-6-TARGET.md) lists the
 replacements.
 

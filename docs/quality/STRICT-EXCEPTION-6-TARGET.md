@@ -1,7 +1,11 @@
-# Strict exception shape: 6.0.0 release target
+# Migration to 6.0.0 and verification of the strict exception shape
 
-Status: approved by the maintainer on 2026-12-27 for implementation and
-consumer migration. This candidate is not yet integrated, released or admitted. It starts from the unchanged POST/stream-policy PR #16
+To upgrade from 5.x, read *Contract impact* and *Consumer migration* below, and
+the breaking changes in the [CHANGELOG](../../CHANGELOG.md). The other sections
+record how the change was verified before the release; where they say
+"candidate", they describe the state on the day they were written.
+
+The maintainer approved the change on 2026-12-27. It starts from the unchanged POST/stream-policy PR #16
 candidate `1ac6b0d427e36bacb2b6273d65ed61983139def2`. The 5.2.0 draft
 is preserved. ADR-012 deferred these incompatible changes to the next major.
 Specification 4.10.3 §8.4 and §29.2 require the strict shape now.
@@ -46,11 +50,30 @@ by a toolchain pin alone.
 | Method validation factories | `InvalidMethodException`, same named factory |
 | Path validation factory | `InvalidPathException::invalidPath` |
 | Payload JSON failure factory | `PayloadNotEncodableException::payloadNotJson` |
+| `RequestException::payloadNotEncodable` | `PayloadNotEncodableException::payloadNotJson(previous: ...)` |
+| `RequestException::invalidHeader` | `InvalidHeaderException::headerNameNotAToken` or `headerValueHasControlCharacters` |
+| `RequestException::invalidMethod` | `InvalidMethodException::methodNotAToken` |
 | `ResponseException::notDecodable` | `ResponseException::bodyNotJson(previous: ...)` |
+| `new ConfigurationException(...)`, `new TransportException(...)`, `new RequestException(...)`, `new ResponseException(...)` | the named factory of the concrete class that carries the same code |
+| `$service`, `$protocol`, `$pattern`, `$component`, `$header`, `$seconds`, `$status` or `$limit` read after catching a group | catch the concrete class that declares the property |
 
 Use the specific named rule in place of removed generic configuration, endpoint,
 connection or transport factories. PHP/dependency details belong in the original
 previous exception, not in a caller-authored public message.
+
+6.0.0 also refuses what 5.x accepted without doing what it said:
+
+| 5.x | 6.0.0 |
+| --- | --- |
+| A response body cut before its `Content-Length` or its last chunk was returned as complete | `TransportErrorException` (6420), or `TimeoutException` (6411) when a read took too long |
+| A body with two different lengths, a malformed length or a malformed chunk was returned | `TransportErrorException` (6420) |
+| An answer without an HTTP status was a response with status 0 | `TransportErrorException` (6420) |
+| A GET event stream that stalled inside a line gave a shortened event | `TimeoutException` (6411) |
+| `SseTransport` sent any other method as GET | `InvalidMethodException` (6471), unless POST is enabled |
+| `INF` or `NAN` as a timeout, or as the multiplier or jitter of `Backoff` | `InvalidConfigurationException` (6490) |
+| `NAN` as a setting of `CircuitBreakerInterceptor` or `RateLimitInterceptor` | `InvalidConfigurationException` (6490) |
+
+`RetryInterceptor` does not repeat a call that failed with 6420.
 
 All in-package source, tests and tools are migrated. Consumer integration
 must be checked on their actual current branches before adoption; no inference
