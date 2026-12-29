@@ -26,7 +26,7 @@ use KaririCode\ServiceClient\ValueObject\ServiceRequest;
  * failure names its cause, never the URL. The request is the one
  * PHP's http wrapper sends, the `user_agent` and `from` settings of php.ini
  * included; the wrapper itself cannot tell a whole header section from one
- * that stalled (ADR-014). Response headers have no size limit.
+ * that stalled (ADR-014). A header section over 256 KiB is refused (ADR-015).
  *
  * Preconditions: the request went through ServiceClient, which adds the
  * `_endpoint` metadata.
@@ -39,7 +39,7 @@ use KaririCode\ServiceClient\ValueObject\ServiceRequest;
  *
  *     [$stream, $status, $headers, $lines] = new HttpStream()->open(request: $request, method: 'GET', body: null, timeout: 5.0);
  *
- * References: ADR-008, ADR-014; RFC 9110 §9.1 (methods), §15.4
+ * References: ADR-008, ADR-014, ADR-015; RFC 9110 §9.1 (methods), §15.4
  * (redirection); RFC 9112 §3 (request line); PHP manual, "SSL context
  * options"; CWE-601, CWE-200.
  *
@@ -64,7 +64,7 @@ final readonly class HttpStream
      *
      * @throws RequestException       When the method or the path cannot be sent
      * @throws ConfigurationException When the request has no endpoint
-     * @throws TransportException     When the connection fails or times out, or the answer has no whole header section
+     * @throws TransportException     When the connection fails or times out, or the answer has no whole header section, or one that is too large
      */
     public function open(ServiceRequest $request, string $method, ?string $body, ?float $timeout): array
     {
@@ -227,7 +227,13 @@ final readonly class HttpStream
 
             $name = substr(string: $line, offset: 0, length: $colon);
             $value = trim(substr($line, $colon + 1));
-            $headers[$name] = isset($headers[$name]) ? $headers[$name] . ', ' . $value : $value;
+
+            if (isset($headers[$name])) {
+                // In place: 80,000 repetitions fit in the limit, and a copy of the value for each costs 0.2 s.
+                $headers[$name] .= ', ' . $value;
+            } else {
+                $headers[$name] = $value;
+            }
         }
 
         return $headers;

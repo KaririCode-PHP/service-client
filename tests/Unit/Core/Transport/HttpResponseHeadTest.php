@@ -6,6 +6,7 @@ namespace KaririCode\ServiceClient\Tests\Unit\Core\Transport;
 
 use KaririCode\ServiceClient\Core\Transport\HttpResponseHead;
 use KaririCode\ServiceClient\Exception\ConnectionFailedException;
+use KaririCode\ServiceClient\Exception\ResponseTooLargeException;
 use KaririCode\ServiceClient\Exception\TimeoutException;
 use KaririCode\ServiceClient\Exception\TransportErrorException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -83,6 +84,44 @@ final class HttpResponseHeadTest extends TestCase
     }
 
     #[Test]
+    public function aSectionOfExactlyTheLimitIsRead(): void
+    {
+        $stream = $this->streamOf($this->section(HttpResponseHead::LIMIT) . 'body');
+
+        try {
+            self::assertSame(200, $this->head($stream)->read()[0]);
+            self::assertSame('body', stream_get_contents($stream));
+        } finally {
+            fclose($stream);
+        }
+    }
+
+    /** @return iterable<string, array{string}> what a service sends without an end */
+    public static function endlessSections(): iterable
+    {
+        yield 'a status line' => [str_repeat('HTTP/1.1 200 OK ', HttpResponseHead::LIMIT)];
+        yield 'a header line' => ["HTTP/1.1 200 OK\r\nX-A: " . str_repeat('a', 2 * HttpResponseHead::LIMIT)];
+        yield 'headers' => ["HTTP/1.1 200 OK\r\n" . str_repeat("X-A: 1\r\n", HttpResponseHead::LIMIT)];
+        yield 'folded lines' => ["HTTP/1.1 200 OK\r\nX-A: 1\r\n" . str_repeat(" 2\r\n", HttpResponseHead::LIMIT)];
+        yield 'interim answers' => [str_repeat("HTTP/1.1 103 Early Hints\r\nLink: </a>\r\n\r\n", HttpResponseHead::LIMIT)];
+    }
+
+    #[Test]
+    #[DataProvider('endlessSections')]
+    #[Group('fail-closed')]
+    public function aSectionWithoutAnEndIsRefusedAtTheLimit(string $answer): void
+    {
+        $this->assertRefusedAtTheLimit($answer);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function oneByteOverTheLimitIsRefused(): void
+    {
+        $this->assertRefusedAtTheLimit($this->section(HttpResponseHead::LIMIT + 1));
+    }
+
+    #[Test]
     #[Group('fail-closed')]
     public function aConnectionThatClosesBeforeTheFirstByteGaveNoAnswer(): void
     {
@@ -130,6 +169,30 @@ final class HttpResponseHeadTest extends TestCase
             fclose($stream);
             fclose($peer);
         }
+    }
+
+    /** The failure names the service and the limit, and the rest of the answer stays unread. */
+    private function assertRefusedAtTheLimit(string $answer): void
+    {
+        $stream = $this->streamOf($answer);
+
+        try {
+            $this->head($stream)->read();
+            self::fail('The section is over the limit.');
+        } catch (ResponseTooLargeException $refused) {
+            self::assertSame(['svc', HttpResponseHead::LIMIT], [$refused->service, $refused->limit]);
+            self::assertLessThan(HttpResponseHead::LIMIT + 10_000, ftell($stream));
+        } finally {
+            fclose($stream);
+        }
+    }
+
+    /** A whole section of a status line and one header, $bytes long. */
+    private function section(int $bytes): string
+    {
+        $start = "HTTP/1.1 200 OK\r\nX-A: ";
+
+        return $start . str_repeat('a', $bytes - strlen($start) - 4) . "\r\n\r\n";
     }
 
     /** @return resource */

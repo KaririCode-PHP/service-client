@@ -1,7 +1,7 @@
 # Contributing to KaririCode Service Client
 
 Part of the KaririCode Framework. Contributions follow **ARFA 1.3 (Level 1)**
-and the **KaririCode Specification V4.11.0**. A pull request is mergeable only
+and the **KaririCode Specification V4.11.1**. A pull request is mergeable only
 when `composer check` passes.
 
 ## Requirements
@@ -64,7 +64,7 @@ in the quality record of the version ([docs/quality](docs/quality)).
 ### Documentation
 
 - Every type has a docblock with its role, preconditions, thread safety,
-  side effects, an example and references (Spec V4.11.0 §17).
+  side effects, an example and references (Spec V4.11.1 §17).
 - No tautological docs ("Gets the…", "Executes the…", "Represents a…") and
   no `{@inheritDoc}`.
 

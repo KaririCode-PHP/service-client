@@ -45,7 +45,8 @@ ServiceClient ─── ServiceConfiguration or ServiceResolver ─── Servic
 | [ADR-011](adr/ADR-011-a-malformed-response-is-a-fault-of-the-server.md) | A malformed response is a fault of the server |
 | [ADR-012](adr/ADR-012-specification-4.8.1-failures-and-a-call-lane.md) | Specification 4.8.1: one rule per named constructor, typed failure data, a call lane |
 | [ADR-013](adr/ADR-013-bounded-post-event-stream.md) | Bounded explicit POST event streams |
-| [ADR-014](adr/ADR-014-a-body-ends-where-its-headers-say.md) | An answer ends where its headers say |
+| [ADR-014](adr/ADR-014-a-body-ends-where-its-headers-say.md) | An answer ends where its headers say (amended by ADR-015) |
+| [ADR-015](adr/ADR-015-the-headers-of-an-answer-have-a-limit.md) | The headers of an answer have a limit |
 | [SPEC-001](spec/SPEC-001-service-client.md) | Component specification |
 | [QD-V4110-COMPLIANCE](quality/QD-V4110-COMPLIANCE.md) | Gate results of 6.0.0 against Specification 4.11.0 |
 | [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results of 5.1.0 against Specification 4.8.1 |

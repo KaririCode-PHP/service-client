@@ -6,6 +6,21 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- **The headers of an answer have a limit of 256 KiB**, interim answers (1xx)
+  included, for HTTP, GraphQL and event streams
+  ([ADR-015](docs/adr/ADR-015-the-headers-of-an-answer-have-a-limit.md)). More is
+  refused with `ResponseTooLargeException` (SC_6422). Before, only `memory_limit`
+  stopped them, with a fatal error that ended the worker.
+- A header that a service repeats many times takes less time to read: the values
+  are joined in place.
+
+### Changed
+
+- The package declares KaririCode Specification 4.11.1. Its erratum concerns
+  `kariricode/contract` only, so no rule changes here.
+
 ## [6.0.0] — 2026-12-28
 
 ### Breaking changes

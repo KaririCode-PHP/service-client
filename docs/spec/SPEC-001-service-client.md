@@ -1,7 +1,7 @@
 # SPEC-001: KaririCode\ServiceClient
 
 - **Version:** 6.0.0
-- **Declared standards:** KaririCode Specification 4.11.0; ARFA 1.3 level 1 (Core); OWASP ASVS 5.0 level 2
+- **Declared standards:** KaririCode Specification 4.11.1; ARFA 1.3 level 1 (Core); OWASP ASVS 5.0 level 2
 - **Error code block:** SC 6400–6499 (ADR-006)
 
 ## 1. Purpose
@@ -83,7 +83,7 @@ puts the pipeline of each configured service together once, when it is built.
 
 | Transport | Behaviour |
 |---|---|
-| HttpTransport | HTTP/1.1 over PHP's stream sockets; JSON for non-string payloads, octet-stream for strings unless Content-Type is set; redirects returned; TLS verified; read timeout from the request or the default (30 s); bodies up to 16 MiB; an answer without a status, one that stops inside its headers or before the end they state, a malformed header line, or a body without a single end fails (6420, ADR-014); a read that times out fails (6411) |
+| HttpTransport | HTTP/1.1 over PHP's stream sockets; JSON for non-string payloads, octet-stream for strings unless Content-Type is set; redirects returned; TLS verified; read timeout from the request or the default (30 s); bodies up to 16 MiB, and up to 256 KiB before the body, interim answers included (6422, ADR-015); an answer without a status, one that stops inside its headers or before the end they state, a malformed header line, or a body without a single end fails (6420, ADR-014); a read that times out fails (6411) |
 | GraphqlTransport | POST of the envelope to `path` or /graphql; `data` as the body, `errors` in `graphql_errors`; the HTTP status kept; non-JSON HTTP errors passed through |
 | GrpcTransport | invoker(target `host:port`, method, message, metadata) → `[message, status]`; status code mapped to HTTP (google.rpc.Code); a missing status fails (6420); the invoker receives neither the timeout nor the `tls` setting |
 | SseTransport | Existing GET with Accept: text/event-stream; explicit POST in §7.1; non-2xx fails (6421), another content type fails (6420); a read that times out, inside a line too, fails (6411); a stream that stops before its `Content-Length` or last chunk fails after its events (6420, ADR-014); events per WHATWG HTML §9.2.6 with `event_type` and `last_event_id` |

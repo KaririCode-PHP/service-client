@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
-[![Spec](https://img.shields.io/badge/Spec-4.11.0-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.0)
+[![Spec](https://img.shields.io/badge/Spec-4.11.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.1)
 
 Outbound service calls over HTTP, GraphQL, gRPC, SSE and WebSocket, through an interceptor pipeline.
 
@@ -345,7 +345,7 @@ Configure its failure classifier accordingly.
 
 | Transport | Protocol | Notes |
 |---|---|---|
-| `HttpTransport` | Http | PHP streams; read timeout from the request or `defaultTimeoutSeconds`; bodies up to `maxResponseBytes` (16 MiB); an answer that stops inside its headers, or before its `Content-Length` or last chunk, fails |
+| `HttpTransport` | Http | PHP streams; read timeout from the request or `defaultTimeoutSeconds`; bodies up to `maxResponseBytes` (16 MiB), headers up to 256 KiB; an answer that stops inside its headers, or before its `Content-Length` or last chunk, fails |
 | `GraphqlTransport` | GraphQL | POSTs the query envelope through an HTTP transport; `data` becomes the body, errors go to `graphql_errors` metadata, the HTTP status is kept |
 | `GrpcTransport` | Grpc | Calls your invoker with the target (`host:port`), method, message and metadata; maps the gRPC status to HTTP; the invoker sets its own deadline and channel credentials |
 | `SseTransport` | Sse | Fails on a status outside 2xx or a content type other than `text/event-stream`; events carry `event_type` and `last_event_id`; a stream that stops before its `Content-Length` or last chunk fails after the events that arrived |
@@ -380,7 +380,7 @@ $transports->registerTransport(new GrpcTransport(
 
 - A read timeout bounds silence, not the total time of a call or a stream. There is no end-to-end deadline and no way to interrupt a blocked read: supervise long work from the caller ([ADR-013](docs/adr/ADR-013-bounded-post-event-stream.md)).
 - An event stream opened by GET has no byte limit; only the POST form has one ([ADR-013](docs/adr/ADR-013-bounded-post-event-stream.md)).
-- Response headers have no limit of their own. `maxResponseBytes` and the POST limit count the body alone, so only PHP's `memory_limit` bounds the headers: a hostile service that sends endless headers ends the worker with a fatal error. Reach a service you do not trust through a proxy that limits headers ([ADR-014](docs/adr/ADR-014-a-body-ends-where-its-headers-say.md)).
+- The headers of an answer, with the interim answers before it, may take 256 KiB. More is refused with SC_6422, and the number cannot be changed ([ADR-015](docs/adr/ADR-015-the-headers-of-an-answer-have-a-limit.md)).
 - A body or an event stream with neither `Content-Length` nor chunks ends when the server closes the connection. When the server cuts one short, you get the part that arrived and no error. Check the format, a checksum or the last event the service promises when that matters ([ADR-014](docs/adr/ADR-014-a-body-ends-where-its-headers-say.md)).
 - The HTTP transport speaks HTTP/1.1 and opens a connection for each call. It has no connection reuse, no HTTP/2 and no parallel calls. For those, wrap another HTTP client in a `Transport` ([ADR-008](docs/adr/ADR-008-http-transport-hardening.md)).
 - gRPC is unary only, and the package contains no WebSocket handshake or framing: both come from the library you plug in ([ADR-002](docs/adr/ADR-002-protocol-enum.md)). Your gRPC function receives neither the timeout nor the endpoint's `tls` setting: set the deadline and the channel credentials in it. Your WebSocket factory receives both with the request, in `timeoutSeconds` and the `_tls` metadata, and applies them itself.
@@ -428,13 +428,13 @@ lists what replaces each 5.x constructor.
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.11.0, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md).
+This revision declares KaririCode Specification 4.11.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). The quality record of 6.0.0, the last release, is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md).
 
 The records of earlier versions stay in [docs/quality](docs/quality).
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.11.0 |
+| KaririCode Specification | 4.11.1 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 2 |
 | Error codes | SC 6400–6499 |
