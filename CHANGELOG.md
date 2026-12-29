@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [6.1.0] — 2026-12-29
+
 ### Security
 
 - **The headers of an answer have a limit of 256 KiB**, interim answers (1xx)
@@ -420,9 +422,10 @@ The first version: a service client with three call patterns, eight
 contracts, five transports, seven interceptors, four bridges and a map
 resolver.
 
-[Unreleased]: https://github.com/KaririCode-PHP/service-client/compare/v6.0.0...HEAD
+[Unreleased]: https://github.com/KaririCode-PHP/service-client/compare/v6.1.0...HEAD
 [4.2.0]: https://github.com/KaririCode-PHP/service-client/compare/v4.1.0...v4.2.0
 [4.1.0]: https://github.com/KaririCode-PHP/service-client/compare/v4.0.1...v4.1.0
+[6.1.0]: https://github.com/KaririCode-PHP/service-client/compare/v6.0.0...v6.1.0
 [6.0.0]: https://github.com/KaririCode-PHP/service-client/compare/v5.1.1...v6.0.0
 [5.1.1]: https://github.com/KaririCode-PHP/service-client/releases/tag/v5.1.1
 [5.1.0]: https://github.com/KaririCode-PHP/service-client/releases/tag/v5.1.0

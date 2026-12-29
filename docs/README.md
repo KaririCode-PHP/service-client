@@ -48,6 +48,7 @@ ServiceClient ─── ServiceConfiguration or ServiceResolver ─── Servic
 | [ADR-014](adr/ADR-014-a-body-ends-where-its-headers-say.md) | An answer ends where its headers say (amended by ADR-015) |
 | [ADR-015](adr/ADR-015-the-headers-of-an-answer-have-a-limit.md) | The headers of an answer have a limit |
 | [SPEC-001](spec/SPEC-001-service-client.md) | Component specification |
+| [QD-V4111-COMPLIANCE](quality/QD-V4111-COMPLIANCE.md) | Gate results of 6.1.0 against Specification 4.11.1 |
 | [QD-V4110-COMPLIANCE](quality/QD-V4110-COMPLIANCE.md) | Gate results of 6.0.0 against Specification 4.11.0 |
 | [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results of 5.1.0 against Specification 4.8.1 |
 | [QD-V460-COMPLIANCE](quality/QD-V460-COMPLIANCE.md) | Measured gate results of 5.0.0 against Specification 4.6 |

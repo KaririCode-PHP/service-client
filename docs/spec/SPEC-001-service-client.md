@@ -1,6 +1,6 @@
 # SPEC-001: KaririCode\ServiceClient
 
-- **Version:** 6.0.0
+- **Version:** 6.1.0
 - **Declared standards:** KaririCode Specification 4.11.1; ARFA 1.3 level 1 (Core); OWASP ASVS 5.0 level 2
 - **Error code block:** SC 6400–6499 (ADR-006)
 

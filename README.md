@@ -428,7 +428,7 @@ lists what replaces each 5.x constructor.
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.11.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). The quality record of 6.0.0, the last release, is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md).
+This revision declares KaririCode Specification 4.11.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V4111-COMPLIANCE](docs/quality/QD-V4111-COMPLIANCE.md).
 
 The records of earlier versions stay in [docs/quality](docs/quality).
 
@@ -503,6 +503,7 @@ from the checkout to verify all examples without external services.
 - [SPEC-001: KaririCode\ServiceClient](docs/spec/SPEC-001-service-client.md)
 - [Architecture decision records](docs/adr)
 - [Quality and migration record of 6.0.0](docs/quality/STRICT-EXCEPTION-6-TARGET.md)
+- [QD-V4111-COMPLIANCE: kariricode/service-client 6.1.0](docs/quality/QD-V4111-COMPLIANCE.md)
 - [QD-V4110-COMPLIANCE: kariricode/service-client 6.0.0](docs/quality/QD-V4110-COMPLIANCE.md)
 - [Quality record of the stream features](docs/quality/QD-V4103-CANDIDATE.md)
 - [How the POST stream was verified](docs/quality/POST-STREAM-ADMISSION.md)
