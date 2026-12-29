@@ -30,8 +30,17 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $transports->registerTransport(new GraphqlTransport(new HttpTransport()));
- *     $result = $client->call(ServiceRequest::graphql('catalog', 'query($id: ID!) { product(id: $id) { name } }', ['id' => '42']));
+ * ```php
+ * use KaririCode\ServiceClient\Core\Transport\GraphqlTransport;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $http = RecordingTransport::answering(200, '{"data":{"name":"Ada"}}');
+ * $transport = new GraphqlTransport($http);
+ * $response = $transport->send(ServiceRequest::graphql('catalog', '{ name }'));
+ * assert($response->body === ['name' => 'Ada']);
+ * assert($http->last()->method === 'POST');
+ * ```
  *
  * References: ADR-002; GraphQL over HTTP (draft), §5 and §6; GraphQL
  * specification §7.1 (response format).

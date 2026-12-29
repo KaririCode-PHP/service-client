@@ -8,9 +8,13 @@ use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\Exception\RequestException;
 use KaririCode\ServiceClient\Exception\TransportException;
+use KaririCode\ServiceClient\Core\Transport\HttpStream;
 use KaririCode\ServiceClient\Core\Transport\HttpTransport;
+use KaririCode\ServiceClient\Exception\InvalidMethodException;
+use KaririCode\ServiceClient\Exception\InvalidPathException;
 use KaririCode\ServiceClient\Core\Transport\SseTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -22,6 +26,7 @@ use PHPUnit\Framework\TestCase;
 final class HttpTransportTest extends TestCase
 {
     #[Test]
+    #[Group('fail-closed')]
     public function aMethodThatIsNotATokenIsRejectedBeforeConnecting(): void
     {
         try {
@@ -34,6 +39,36 @@ final class HttpTransportTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
+    public function directHttpOpeningAlsoRefusesAnInvalidMethod(): void
+    {
+        $this->expectException(InvalidMethodException::class);
+        $this->expectExceptionCode(6471);
+        new HttpStream()->open($this->request(), "GET \r\n", null, null);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function directHttpOpeningRefusesNonStringPathMetadata(): void
+    {
+        $this->expectException(InvalidPathException::class);
+        $this->expectExceptionCode(6472);
+        new HttpStream()->open($this->request()->withMetadata(['path' => 42]), 'GET', null, null);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function onlyAHeaderThatOccursOnceIsASingleton(): void
+    {
+        $http = new HttpStream();
+
+        self::assertNull($http->singletonHeader([], 'Content-Type'));
+        self::assertNull($http->singletonHeader(['Content-Type: a/b', 'content-type: a/b'], 'Content-Type'));
+        self::assertSame('a/b; c="d:e"', $http->singletonHeader(['Content-Type-Hint: x', 'content-type:a/b; c="d:e" '], 'Content-Type'));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
     public function aPathWithControlCharactersOrSpacesIsRejected(): void
     {
         foreach (["/a\r\nX-Admin: 1", '/a b', "/a\0", 42] as $path) {
@@ -48,6 +83,7 @@ final class HttpTransportTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aRequestWithoutAnEndpointMustGoThroughTheClient(): void
     {
         $this->expectException(ConfigurationException::class);
@@ -99,6 +135,7 @@ final class HttpTransportTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function theSettingsMustBePositive(): void
     {
         foreach ([[0.0, 1], [1.0, 0]] as [$timeout, $limit]) {
@@ -109,6 +146,16 @@ final class HttpTransportTest extends TestCase
                 self::assertStringContainsString('Invalid HttpTransport configuration', $exception->getMessage());
             }
         }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function unaryByteCeilingReservesTheOverflowDetectionByte(): void
+    {
+        self::assertTrue(new HttpTransport(maxResponseBytes: PHP_INT_MAX - 1)->supports(Protocol::Http));
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionCode(6490);
+        new HttpTransport(maxResponseBytes: PHP_INT_MAX);
     }
 
     #[Test]

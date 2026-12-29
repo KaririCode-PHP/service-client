@@ -1,7 +1,7 @@
-# SPEC-001: KaririCode\ServiceClient 4.0
+# SPEC-001: KaririCode\ServiceClient
 
-- **Version:** 4.0.1
-- **Standards:** KaririCode Specification V4.3.3; ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2
+- **Version:** 6.0.0
+- **Declared standards:** KaririCode Specification 4.11.0; ARFA 1.3 level 1 (Core); OWASP ASVS 5.0 level 2
 - **Error code block:** SC 6400–6499 (ADR-006)
 
 ## 1. Purpose
@@ -20,10 +20,10 @@ src/
 ├── Core/          ServiceClient, ServiceClientFactory, InterceptorPipeline, TransportRegistry,
 │   │              MapServiceResolver, ServiceConfiguration
 │   ├── Interceptor/ Retry, CircuitBreaker, Auth, Tracing, RateLimit, Timeout, Logging
-│   └── Transport/ Http, Graphql, Grpc, Sse, WebSocket; HttpStream and SseParser (internal)
+│   └── Transport/ Http, Graphql, Grpc, Sse, WebSocket; HttpStream, HttpRequestTarget, HttpRequestBody, HttpResponseHead, HttpResponseBody and SseParser (internal)
 ├── Enum/          Protocol (pure)
-├── Exception/     ScCode, the marker ServiceClientException and six final exceptions
-├── Integration/   CircuitBreakerBridge, RateLimiterBridge, ObservabilityBridge
+├── Exception/     ScCode, the marker ServiceClientException, three catch groups and 17 final exceptions
+├── Integration/   CircuitBreakerBridge, StreamCircuitBreakerBridge, RateLimiterBridge, ObservabilityBridge
 └── ValueObject/   ServiceRequest, ServiceResponse, ServiceEndpoint, CallResult, Backoff
 ```
 
@@ -31,12 +31,12 @@ src/
 
 | Contract | Pattern | Implementations |
 |---|---|---|
-| Core\Transport | one request, one response | HttpTransport, GraphqlTransport, GrpcTransport |
+| Transport | one request, one response | HttpTransport, GraphqlTransport, GrpcTransport |
 | StreamingTransport | one request, N responses | SseTransport |
 | BidirectionalTransport | a channel | WebSocketTransport |
 | Channel | send, receive, listen, close | the application's (from the channel factory) |
-| Core\Interceptor | wraps a unary call | the seven interceptors, three bridges |
-| StreamInterceptor | wraps a streaming call | the application's |
+| Interceptor | wraps a unary call | the seven interceptors, three bridges |
+| StreamInterceptor | wraps a streaming call | the Auth, Tracing, Timeout and Logging interceptors, RateLimiterBridge, StreamCircuitBreakerBridge |
 | ServiceResolver | name → endpoint | MapServiceResolver |
 | CredentialProvider | endpoint → headers | the application's |
 | TokenSource | audience → token, refresh | the application's |
@@ -62,12 +62,13 @@ when it has none; the global interceptors run, then the service's.
 
 Execution is left to right: the first interceptor added is the outermost.
 The pipeline is an immutable value; adding an interceptor returns a new
-pipeline. Unary and stream interceptors are separate lists.
+pipeline. Unary and stream interceptors are separate lists. ServiceClient
+puts the pipeline of each configured service together once, when it is built.
 
 ## 6. Values
 
 - `ServiceRequest`: header names are RFC 9110 tokens, values have no
-  control character but tab; a timeout is positive. `withHeaders()`
+  control character but tab; a timeout is positive and finite. `withHeaders()`
   replaces a name in any case; `header()` looks up without case.
 - `ServiceEndpoint`: a host name or IP address, a port in 1–65535, a base
   path that is empty or starts with "/" and has no query, fragment,
@@ -82,17 +83,15 @@ pipeline. Unary and stream interceptors are separate lists.
 
 | Transport | Behaviour |
 |---|---|
-| HttpTransport | HTTP/1.1 over PHP's stream wrapper; JSON for non-string payloads, octet-stream for strings unless Content-Type is set; redirects returned; TLS verified; read timeout from the request or the default (30 s); bodies up to 16 MiB |
+| HttpTransport | HTTP/1.1 over PHP's stream sockets; JSON for non-string payloads, octet-stream for strings unless Content-Type is set; redirects returned; TLS verified; read timeout from the request or the default (30 s); bodies up to 16 MiB; an answer without a status, one that stops inside its headers or before the end they state, a malformed header line, or a body without a single end fails (6420, ADR-014); a read that times out fails (6411) |
 | GraphqlTransport | POST of the envelope to `path` or /graphql; `data` as the body, `errors` in `graphql_errors`; the HTTP status kept; non-JSON HTTP errors passed through |
-| GrpcTransport | invoker(target `host:port`, method, message, metadata) → `[message, status]`; status code mapped to HTTP (google.rpc.Code); a missing status fails (6420) |
-| SseTransport | Existing GET with Accept: text/event-stream; accepted, not yet released POST target in §7.1; non-2xx fails (6421), another content type fails (6420); events per WHATWG HTML §9.2.6 with `event_type` and `last_event_id` |
+| GrpcTransport | invoker(target `host:port`, method, message, metadata) → `[message, status]`; status code mapped to HTTP (google.rpc.Code); a missing status fails (6420); the invoker receives neither the timeout nor the `tls` setting |
+| SseTransport | Existing GET with Accept: text/event-stream; explicit POST in §7.1; non-2xx fails (6421), another content type fails (6420); a read that times out, inside a line too, fails (6411); a stream that stops before its `Content-Length` or last chunk fails after its events (6420, ADR-014); events per WHATWG HTML §9.2.6 with `event_type` and `last_event_id` |
 | WebSocketTransport | channel factory(request) → Channel; anything else fails (6420) |
 
-### 7.1 Bounded POST event-stream target (ADR-013)
+### 7.1 Bounded POST event streams (ADR-013)
 
-Status: accepted on 2026-12-26 for a future minor release. The requirements
-below amend the GET-only transport description, not the capabilities of an
-already published package. Runtime implementation and admission remain separate.
+Accepted on 2026-12-26; available since 6.0.0.
 
 - **SC-POST-01:** `ServiceRequest::ssePost(service: ..., path: ..., payload: ...)`
   MUST select POST. `SseTransport` MUST refuse POST before network I/O unless
@@ -117,7 +116,7 @@ already published package. Runtime implementation and admission remain separate.
 - **SC-POST-06:** The established legitimate GET stream entry point retains
   its lifetime semantics. No end-to-end deadline, independent cancellation
   channel, provider terminal state, UTF-8, CR-only line interoperability, token
-  limit, accounting or authorization claim follows from this transport target.
+  limit, accounting or authorization claim follows from this transport.
 
 The concrete compatibility, negative, byte-boundary and actual loopback
 acceptance oracles are defined in [ADR-013](../adr/ADR-013-bounded-post-event-stream.md).
@@ -127,33 +126,33 @@ All applicable KaririCode gates remain mandatory before release.
 
 | Code | Class | Family | Meaning |
 |---|---|---|---|
-| 6401 | ConfigurationException | Configuration | service not registered |
-| 6402 | ConfigurationException | Configuration | no transport of the pattern supports the protocol |
-| 6410 | TransportException | Runtime | connection failed |
-| 6411 | TransportException | Runtime | timeout |
-| 6420 | TransportException | Runtime | transport error |
-| 6421 | TransportException | Runtime | stream rejected (status) |
-| 6422 | TransportException | Runtime | response too large |
+| 6401 | ServiceNotFoundException | Configuration | service not registered |
+| 6402 | TransportNotFoundException | Configuration | no transport of the pattern supports the protocol |
+| 6410 | ConnectionFailedException | Runtime | connection failed |
+| 6411 | TimeoutException | Runtime | timeout |
+| 6420 | TransportErrorException | Runtime | transport error |
+| 6421 | StreamRejectedException | Runtime | stream rejected (status) |
+| 6422 | ResponseTooLargeException | Runtime | response too large |
 | 6423 | UpstreamErrorException | Runtime | a 5xx carried through a contract circuit breaker |
-| 6430 | ResponseException | Runtime, and Protocol until 5.0.0 (ADR-011) | body not valid JSON |
-| 6431 | RequestException | Validation | payload JSON cannot encode |
+| 6430 | ResponseException | Runtime (ADR-011) | body not valid JSON |
+| 6431 | PayloadNotEncodableException | Validation | payload JSON cannot encode |
 | 6440 | CircuitOpenException | Runtime (CallNotPermittedException) | circuit open, with Retry-After |
-| 6460 | TransportException | Runtime | channel closed |
-| 6470 | RequestException | Validation | invalid header |
-| 6471 | RequestException | Validation | invalid method |
-| 6472 | RequestException | Validation | invalid path |
-| 6490 | ConfigurationException | Configuration | setting out of range |
-| 6491 | ConfigurationException | Configuration | invalid endpoint |
+| 6460 | ChannelClosedException | Runtime | channel closed |
+| 6470 | InvalidHeaderException | Validation | invalid header |
+| 6471 | InvalidMethodException | Validation | invalid method |
+| 6472 | InvalidPathException | Validation | invalid path |
+| 6490 | InvalidConfigurationException | Configuration | setting out of range |
+| 6491 | InvalidEndpointException | Configuration | invalid endpoint |
 
 Messages start with `[SC_<code>]` and carry no header value, payload,
 body or URL, no rejected port, method or header name, and no message of
-PHP's JSON functions or stream wrapper: those reasons are in the previous
+PHP's JSON or stream functions: those reasons are in the previous
 exception. Each named constructor states one rule (ADR-012); a handler
 reads the typed properties (`$service`, `$protocol`, `$pattern`,
 `$component`, `$header`, `$seconds`, `$status`, `$limit`).
 `invalidConfiguration()`, `invalidEndpoint()`, `connectionFailed()`,
 `transportError()`, `invalidHeader()`, `invalidMethod()`,
-`payloadNotEncodable()` and `notDecodable()` are deprecated until 6.0.0.
+`payloadNotEncodable()` and `notDecodable()` are removed in 6.0.0. Group interfaces remain catch-only; each concrete exception carries one code.
 
 ## 9. Resilience
 
@@ -169,9 +168,10 @@ reads the typed properties (`$service`, `$protocol`, `$pattern`,
 - RateLimitInterceptor: a token bucket per instance; waits for a token;
   monotonic clock.
 - CircuitBreakerBridge, RateLimiterBridge: the contract's breaker and
-  limiter (ADR-007).
+  limiter (ADR-007). StreamCircuitBreakerBridge holds one permit of the
+  breaker for the life of a stream.
 
-## 10. ARFA 1.3 and Spec V4.3.3
+## 10. ARFA 1.3 and specification controls
 
 | Rule | How |
 |---|---|
@@ -189,11 +189,11 @@ reads the typed properties (`$service`, `$protocol`, `$pattern`,
 | src/Contract | 9 |
 | src/Core | 6 |
 | src/Enum | 1 |
-| src/Exception | 8 |
-| src/Integration | 3 |
+| src/Exception | 22 |
+| src/Integration | 4 |
 | src/Core/Interceptor | 7 |
-| src/Core/Transport | 7 |
+| src/Core/Transport | 11 |
 | src/ValueObject | 5 |
-| tests/Unit | 23, of which 7 are doubles |
-| tests/Integration | 4, with the server router in tests/Fixture |
-| tests/Conformance | 2 |
+| tests/Unit | 30, of which 8 are doubles |
+| tests/Integration | 7, with the servers they start in tests/Fixture |
+| tests/Conformance | 7 |

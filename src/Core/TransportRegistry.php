@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Core;
 
+use KaririCode\ServiceClient\Exception\TransportNotFoundException;
 use KaririCode\ServiceClient\Contract\BidirectionalTransport;
 use KaririCode\ServiceClient\Contract\StreamingTransport;
 use KaririCode\ServiceClient\Contract\Transport;
@@ -28,9 +29,16 @@ use KaririCode\ServiceClient\Exception\ConfigurationException;
  *
  * Example:
  *
- *     $transports = new TransportRegistry();
- *     $transports->registerTransport(new HttpTransport());
- *     $transports->registerStreamingTransport(new SseTransport());
+ * ```php
+ * use KaririCode\ServiceClient\Core\TransportRegistry;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\Enum\Protocol;
+ *
+ * $registry = new TransportRegistry();
+ * $transport = RecordingTransport::answering(200);
+ * $registry->registerTransport($transport);
+ * assert($registry->transport(Protocol::Http) === $transport);
+ * ```
  *
  * References: ADR-001, ADR-002.
  *
@@ -73,7 +81,7 @@ final class TransportRegistry
             }
         }
 
-        throw ConfigurationException::transportNotFound($protocol, 'unary');
+        throw TransportNotFoundException::transportNotFound($protocol, 'unary');
     }
 
     /** @throws ConfigurationException When no streaming transport supports the protocol */
@@ -85,7 +93,7 @@ final class TransportRegistry
             }
         }
 
-        throw ConfigurationException::transportNotFound($protocol, 'streaming');
+        throw TransportNotFoundException::transportNotFound($protocol, 'streaming');
     }
 
     /** @throws ConfigurationException When no bidirectional transport supports the protocol */
@@ -97,6 +105,6 @@ final class TransportRegistry
             }
         }
 
-        throw ConfigurationException::transportNotFound($protocol, 'bidirectional');
+        throw TransportNotFoundException::transportNotFound($protocol, 'bidirectional');
     }
 }

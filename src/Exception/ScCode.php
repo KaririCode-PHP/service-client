@@ -43,11 +43,13 @@ use KaririCode\Exception\ErrorCode;
  *
  * Example:
  *
- *     try {
- *         $result = $client->call(ServiceRequest::http('payments', 'GET', '/health'));
- *     } catch (TransportException $e) {
- *         $retryable = $e->errorCode === ScCode::ConnectionFailed;
- *     }
+ * ```php
+ * use KaririCode\ServiceClient\Exception\ScCode;
+ *
+ * assert(ScCode::Timeout->value === 6411);
+ * assert(ScCode::prefix() === 'SC');
+ * assert(ScCode::block()->first === 6400 && ScCode::block()->last === 6499);
+ * ```
  *
  * References: ADR-006; Spec V4.3.3 §8.4; the registry of record,
  * CODE-BLOCKS.md of kariricode/exception. ARFA 1.3 P5: stable,

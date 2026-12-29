@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Contract;
 
+use KaririCode\ServiceClient\Exception\ChannelClosedException;
 use KaririCode\ServiceClient\Exception\ServiceClientException;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
@@ -17,7 +18,7 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * factory of WebSocketTransport or another BidirectionalTransport.
  *
  * Preconditions: send() and receive() on a closed channel throw
- * TransportException::channelClosed().
+ * ChannelClosedException::channelClosed().
  *
  * Thread-safety: a channel belongs to one caller; implementations need
  * not be safe for concurrent use.
@@ -26,14 +27,17 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $channel = $client->connect(ServiceRequest::websocket('quotes', '/live'));
- *     try {
- *         foreach ($channel->listen() as $message) {
- *             $board->update($message->json());
- *         }
- *     } finally {
- *         $channel->close();
- *     }
+ * ```php
+ * use KaririCode\ServiceClient\Contract\Channel;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\FakeChannel;
+ *
+ * $channel = new FakeChannel();
+ * assert($channel instanceof Channel);
+ * $channel->send('hello');
+ * assert($channel->receive()->body === 'hello');
+ * $channel->close();
+ * assert(!$channel->isOpen());
+ * ```
  *
  * References: ADR-001; RFC 6455 §5 (data framing).
  *

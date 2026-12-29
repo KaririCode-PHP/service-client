@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Core\Interceptor;
 
+use KaririCode\ServiceClient\Exception\InvalidConfigurationException;
 use KaririCode\Exception\Category;
 use KaririCode\ServiceClient\Contract\Interceptor;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
-use KaririCode\ServiceClient\Exception\ScCode;
+use KaririCode\ServiceClient\Exception\ConnectionFailedException;
+use KaririCode\ServiceClient\Exception\TimeoutException;
 use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\ValueObject\Backoff;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
@@ -40,7 +42,9 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * Anything else is returned or rethrown at once. The final response
  * carries the number of attempts in its `attempts` metadata.
  *
- * Preconditions: maxAttempts ≥ 1.
+ * Preconditions: maxAttempts ≥ 1. A 503 is read as "not processed": when a
+ * proxy can answer 503 after the work was done, a request that is not
+ * idempotent needs an Idempotency-Key that the service honours.
  *
  * Thread-safety: no state of its own.
  *
@@ -48,7 +52,21 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $retry = new RetryInterceptor(maxAttempts: 4, backoff: new Backoff(baseDelayMs: 100, maxDelayMs: 2_000));
+ * ```php
+ * use KaririCode\ServiceClient\Core\Interceptor\RetryInterceptor;
+ * use KaririCode\ServiceClient\ValueObject\Backoff;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ * use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+ *
+ * $delays = [];
+ * $policy = new RetryInterceptor(maxAttempts: 2, backoff: new Backoff(baseDelayMs: 100),
+ *     sleep: static function (int $delay) use (&$delays): void { $delays[] = $delay; });
+ * $transport = new RecordingTransport(new ServiceResponse(503, null), new ServiceResponse(200, 'available'));
+ * $response = $policy->intercept(ServiceRequest::http('catalog', 'GET', '/items'), $transport->send(...));
+ * assert($response->body === 'available' && count($transport->requests) === 2);
+ * assert($delays !== []);
+ * ```
  *
  * References: ADR-009, ADR-010; RFC 9110 §9.2.2 (idempotent methods), §10.2.3
  * (Retry-After); draft-ietf-httpapi-idempotency-key-header; Brooker,
@@ -62,9 +80,6 @@ final readonly class RetryInterceptor implements Interceptor
 {
     /** Methods whose repetition has the same effect as one request (RFC 9110 §9.2.2). */
     private const array IDEMPOTENT_METHODS = ['GET', 'HEAD', 'PUT', 'DELETE', 'OPTIONS', 'TRACE', 'QUERY'];
-
-    /** Transport failures repeated when the request is safe to repeat. */
-    private const array RETRYABLE_FAILURES = [ScCode::ConnectionFailed, ScCode::Timeout];
 
     /** The IMF-fixdate of an HTTP-date, always in GMT (RFC 9110 §5.6.7); PHP 8.5 deprecates DATE_RFC7231. */
     private const string IMF_FIXDATE = 'D, d M Y H:i:s \G\M\T';
@@ -80,7 +95,7 @@ final readonly class RetryInterceptor implements Interceptor
         private ?\Closure $sleep = null,
     ) {
         if ($maxAttempts < 1) {
-            throw ConfigurationException::retryAttemptsBelowOne();
+            throw InvalidConfigurationException::retryAttemptsBelowOne();
         }
     }
 
@@ -128,8 +143,8 @@ final readonly class RetryInterceptor implements Interceptor
     {
         try {
             return $next($request);
-        } catch (TransportException $exception) {
-            if ($attempt >= $this->maxAttempts || !$this->repeatable($request) || !in_array(needle: $exception->errorCode, haystack: self::RETRYABLE_FAILURES, strict: true)) {
+        } catch (ConnectionFailedException|TimeoutException $exception) {
+            if ($attempt >= $this->maxAttempts || !$this->repeatable($request)) {
                 throw $exception;
             }
 
@@ -189,6 +204,11 @@ final readonly class RetryInterceptor implements Interceptor
     {
         if (preg_match('/\A\d{1,9}\z/', $value) === 1) {
             return (int) $value * 1000;
+        }
+
+        // PHP throws a ValueError for a date with a NUL byte.
+        if (str_contains($value, "\0")) {
+            return null;
         }
 
         $date = \DateTimeImmutable::createFromFormat(format: self::IMF_FIXDATE, datetime: $value, timezone: new \DateTimeZone('UTC'));

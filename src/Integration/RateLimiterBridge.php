@@ -6,6 +6,7 @@ namespace KaririCode\ServiceClient\Integration;
 
 use KaririCode\Contract\Resilience\RateLimiter;
 use KaririCode\ServiceClient\Contract\Interceptor;
+use KaririCode\ServiceClient\Contract\StreamInterceptor;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
@@ -28,7 +29,19 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $pipeline = new InterceptorPipeline()->addInterceptor(new RateLimiterBridge($limiter));
+ * ```php
+ * use KaririCode\ServiceClient\Integration\RateLimiterBridge;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\FakeRateLimiter;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $policy = new RateLimiterBridge(new FakeRateLimiter(1));
+ * $transport = RecordingTransport::answering(200, 'available');
+ * $request = ServiceRequest::http('catalog', 'GET', '/items');
+ * assert($policy->intercept($request, $transport->send(...))->statusCode === 200);
+ * assert($policy->intercept($request, $transport->send(...))->statusCode === 429);
+ * assert(count($transport->requests) === 1);
+ * ```
  *
  * References: ADR-007; kariricode/contract Resilience\RateLimiter; RFC
  * 6585 §4 (429); RFC 9110 §10.2.3 (Retry-After).
@@ -37,17 +50,36 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * @api
  */
-final readonly class RateLimiterBridge implements Interceptor
+final readonly class RateLimiterBridge implements Interceptor, StreamInterceptor
 {
     public function __construct(private RateLimiter $limiter, private string $keyPrefix = 'service-client:') {}
 
     #[\Override]
     public function intercept(ServiceRequest $request, callable $next): ServiceResponse
     {
+        return $this->denial($request) ?? $next($request);
+    }
+
+    #[\Override]
+    public function interceptStream(ServiceRequest $request, callable $next): \Generator
+    {
+        $denial = $this->denial($request);
+
+        if ($denial !== null) {
+            yield $denial;
+
+            return;
+        }
+
+        yield from $next($request);
+    }
+
+    private function denial(ServiceRequest $request): ?ServiceResponse
+    {
         $decision = $this->limiter->attempt($this->keyPrefix . $request->service);
 
         if ($decision->allowed) {
-            return $next($request);
+            return null;
         }
 
         return new ServiceResponse(

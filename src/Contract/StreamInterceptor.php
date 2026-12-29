@@ -26,14 +26,22 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     public function interceptStream(ServiceRequest $request, callable $next): \Generator
- *     {
- *         foreach ($next($request) as $event) {
- *             if ($event->metadata['event_type'] !== 'heartbeat') {
- *                 yield $event;
- *             }
- *         }
- *     }
+ * ```php
+ * use KaririCode\ServiceClient\Contract\StreamInterceptor;
+ * use KaririCode\ServiceClient\Core\Interceptor\TimeoutInterceptor;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ * use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+ *
+ * $policy = new TimeoutInterceptor(3.0);
+ * assert($policy instanceof StreamInterceptor);
+ * $events = $policy->interceptStream(
+ *     ServiceRequest::sse('catalog', '/events'),
+ *     static function (ServiceRequest $request): Generator {
+ *         yield new ServiceResponse(200, $request->timeoutSeconds);
+ *     },
+ * );
+ * assert(iterator_to_array($events)[0]->body === 3.0);
+ * ```
  *
  * References: ADR-001; gRPC "Interceptors" (stream interceptors).
  *

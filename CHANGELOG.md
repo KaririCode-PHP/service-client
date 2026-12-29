@@ -6,6 +6,163 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [6.0.0] — 2026-12-28
+
+### Breaking changes
+
+- **`kariricode/exception` ^3.0 is required.** 2.x is no longer accepted, because its support ends.
+  Exception 3.0 changes no class, family, code or message of the exceptions of this package. Only code that
+  uses `InvalidCodeBlockException`, `InvalidErrorCodeTableException` or `InvalidFailureException` of
+  `kariricode/exception` may have to change: 3.0 replaces the last two by six classes, and every one is
+  built by a named constructor. See its
+  [upgrade guide](https://github.com/KaririCode-PHP/exception/blob/main/UPGRADE.md#upgrading-from-2x-to-30).
+- `ConfigurationException`, `TransportException` and `RequestException` are
+  interfaces now. A `catch` of them still works. They cannot be constructed,
+  and their factories moved to one final class per code, such as
+  `TimeoutException` and `InvalidHeaderException`. The codes do not change.
+  The [migration record](docs/quality/STRICT-EXCEPTION-6-TARGET.md) lists every
+  replacement.
+- The data of a failure (`$service`, `$status`, `$limit`, `$seconds`,
+  `$component`, `$header`…) belongs to the concrete class: catch that class
+  before you read it.
+- The public exception constructors and the factories deprecated in 5.1.0 are
+  removed: `invalidConfiguration()`, `invalidEndpoint()`, `connectionFailed()`,
+  `transportError()`, `invalidHeader()`, `invalidMethod()`,
+  `payloadNotEncodable()` and `notDecodable()`.
+- `ResponseException` belongs to the Runtime family only; a `catch` of the
+  Protocol family no longer catches it.
+- `RetryInterceptor` repeats `ConnectionFailedException` and
+  `TimeoutException`. A custom transport must throw one of them for its failure
+  to be retried.
+- `LoggingInterceptor` and `ObservabilityBridge` report a failure as a token,
+  such as `SC_6411` or `external_failure`, instead of the exception's message.
+  Update log searches and alerts that match the old text. An exception thrown by
+  the logger of `LoggingInterceptor` no longer reaches the caller.
+- `SseTransport` refuses every method but GET, and POST when
+  `maxPostResponseBytes` is set, with `InvalidMethodException`; 5.x sent them as
+  GET. It also refuses a repeated or
+  ambiguous Content-Type, and types that only start with `text/event-stream`.
+- `HttpTransport`, `GraphqlTransport` and `SseTransport` fail where 5.x returned
+  an incomplete answer, a shortened event stream or status 0: see *Fixed*. So does
+  a server that states a longer `Content-Length` than it sends.
+- An answer that stops inside its headers, or has a malformed header line, is a
+  `TransportErrorException` (6420), which `RetryInterceptor` does not repeat. 5.x
+  returned some of them as complete and reported others as a failed connection.
+- The HTTP, GraphQL and Server-Sent Events transports open the socket themselves
+  instead of going through PHP's `http` stream wrapper. They need
+  `stream_socket_client()`, no longer need `allow_url_fopen`, and do not pass
+  through a replacement of the wrapper, such as a test recorder. The request on the
+  wire is the same.
+- Timeouts, and the multiplier and jitter of `Backoff`, must be finite: `INF`
+  and `NAN` are refused with `InvalidConfigurationException`.
+- `CircuitBreakerInterceptor` and `RateLimitInterceptor` refuse `NAN` as an open
+  duration, a capacity or a refill rate with `InvalidConfigurationException`. The
+  breaker never rejected a call with it, and the limiter never waited.
+- `ServiceClient` reads its configurations when it is built. `null` in place of a
+  `ServiceConfiguration`, which 5.x took as "not configured", and an interceptor
+  of the wrong type, which 5.x found at the first call of that service, end in a
+  `TypeError` there.
+
+### Added
+
+- Interceptors for event streams. `AuthInterceptor`, `TracingInterceptor`,
+  `TimeoutInterceptor`, `LoggingInterceptor` and `RateLimiterBridge` implement
+  `StreamInterceptor` too, and the new `StreamCircuitBreakerBridge` holds one permit
+  of a `ManualCircuitBreaker` for the life of a stream. They run only where you
+  register them for streams, and none of them opens a stream again.
+
+- `ServiceRequest::ssePost()` opens an event stream by POST, for services that stream
+  the answer to a prompt. `SseTransport` sends it only when it was built with
+  `maxPostResponseBytes`, the most bytes such an answer may have
+  ([ADR-013](docs/adr/ADR-013-bounded-post-event-stream.md)). There is no deadline for
+  the whole stream.
+
+### Changed
+
+- A call through `ServiceClient` runs about 12% fewer instructions than in 5.1.1, with OPcache and
+  under the JIT; [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md) has the counts. They cover
+  the client's own work in a call through tracing, timeout, bearer token and retry to a transport that
+  answers at once, and do not say that a call over the network takes less time. The client now puts the
+  interceptors of each configured service together once, when it is built, and copies the request once
+  to add its endpoint and its default timeout. Building a client with many configured services is more
+  work than before.
+
+- An event stream takes more CPU for each event than in 5.1.1, because the package now finds the end of
+  the stream itself. Only a very dense stream is likely to show it.
+
+- The branch alias of `main` is `6.x-dev`.
+
+- The package declares KaririCode Specification 4.11.0 (`extra.kariricode.spec`), and its quality
+  record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md).
+
+- For the development of this package only: CI runs KaririCode DevKit 1.15.0, pinned by version and
+  SHA-256, and verifies its signature and build attestation. The instruction baseline of the call lane
+  was measured again on 5.1.1 with PHP 8.4.29 ([evidence](docs/quality/CALL-LANE-RECALIBRATION.md)).
+  The `fail-closed` test group also covers calls refused by the circuit breaker and the rate limiter
+  bridge, endpoints that cannot form a URL, and answers cut or stalled at any point, over plain TCP
+  and TLS.
+
+### Fixed
+
+- `HttpTransport` and `GraphqlTransport` refuse a response body that ends before
+  its `Content-Length` or its last chunk with `TransportErrorException` (6420).
+  5.x returned the part that had arrived as a complete response. A body whose
+  length or chunks are contradictory or malformed is refused too, and so is one
+  whose `Transfer-Encoding` repeats `chunked` or combines it with anything else
+  ([ADR-014](docs/adr/ADR-014-a-body-ends-where-its-headers-say.md)).
+- An answer that stalls inside its headers is a `TimeoutException`. 5.x could
+  return status 200 with the late headers as the body, or with a header cut in two.
+- An answer whose connection closes inside its headers is refused. 5.x could
+  return it with status 200 and an empty body.
+- An event stream in chunks, or with a `Content-Length`, that stops before its end
+  gives the events that arrived and then a `TransportErrorException`. 5.x ended it
+  like a complete stream. The framings refused for a body are refused here too.
+- Over TLS, a body or an event stream that states no length is refused with 6420 when
+  the connection breaks with an error. 5.x ended it like a complete one.
+- Bytes after the stated `Content-Length` or the last chunk are not read. 5.x
+  returned what followed a `Content-Length` as part of the body or stream. The
+  answer to a `HEAD` request, and one with status 101, 204 or 304, has an empty body,
+  whatever follows its headers.
+- An event stream in chunks gives each event when it arrives. PHP's chunk filter
+  could hold an event back until more data came or the read timed out.
+- An event stream without a timeout of its own that gets no answer within PHP's
+  `default_socket_timeout` ends with `TimeoutException` (6411). 5.x reported a failed
+  connection (6410).
+- More than one interim answer (1xx) before the final one is passed over. 5.x
+  returned the second one as the response.
+- An answer without an HTTP status is a `TransportErrorException`, not a response
+  with status 0.
+- An event stream opened by GET that stalls inside a line ends with
+  `TimeoutException`. The part of the line that had arrived was delivered as a
+  complete event.
+- `HttpTransport` returns as soon as the body is complete, and an event stream in
+  chunks or with a `Content-Length` ends there. Neither waits any longer for a server
+  that keeps the connection open.
+- `RetryInterceptor` ignores a `Retry-After` header that contains a NUL byte and
+  waits the backoff. Such a header made PHP throw a `ValueError`, and the 429 or
+  503 was lost.
+- `HttpTransport` refuses `PHP_INT_MAX` as `maxResponseBytes` when it is built. 5.x
+  took it, and the first answer ended in a `TypeError`.
+- `Backoff` keeps a delay beyond the integer range at `maxDelayMs`. 5.x could return a
+  negative one when `maxDelayMs` was close to `PHP_INT_MAX`.
+- Response headers, the data lines of an event and the headers added to a request are
+  handled without temporary copies. Order and content stay the same.
+
+### Documentation
+
+- README and SECURITY.md say that a gRPC invoker receives neither the timeout nor
+  the `tls` setting, and that only PHP's `memory_limit` bounds response headers.
+- The README opens with what the library is for, its use cases and its feature
+  families (Specification 4.11.0 §17.2, E-101). *Limits* now names the state kept
+  per process, the missing connection reuse and the reading of a 503.
+
+## [5.1.1] — 2026-12-20
+
+### Changed
+
+- Clarify the upstream vulnerability-reporting scope and integration support
+  boundaries in SECURITY.md (PR #13).
+
 ## [5.1.0] — 2026-12-17
 
 Conformance with KaririCode Specification 4.8.1 (ADR-012). Nothing a 5.0
@@ -246,5 +403,11 @@ The first version: a service client with three call patterns, eight
 contracts, five transports, seven interceptors, four bridges and a map
 resolver.
 
-[Unreleased]: https://github.com/KaririCode-PHP/service-client/compare/v4.0.1...HEAD
+[Unreleased]: https://github.com/KaririCode-PHP/service-client/compare/v6.0.0...HEAD
+[4.2.0]: https://github.com/KaririCode-PHP/service-client/compare/v4.1.0...v4.2.0
+[4.1.0]: https://github.com/KaririCode-PHP/service-client/compare/v4.0.1...v4.1.0
+[6.0.0]: https://github.com/KaririCode-PHP/service-client/compare/v5.1.1...v6.0.0
+[5.1.1]: https://github.com/KaririCode-PHP/service-client/releases/tag/v5.1.1
+[5.1.0]: https://github.com/KaririCode-PHP/service-client/releases/tag/v5.1.0
+[5.0.0]: https://github.com/KaririCode-PHP/service-client/releases/tag/v5.0.0
 [4.0.1]: https://github.com/KaririCode-PHP/service-client/releases/tag/v4.0.1

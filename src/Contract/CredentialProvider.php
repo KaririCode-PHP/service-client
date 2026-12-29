@@ -25,7 +25,26 @@ use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
  *
  * Example:
  *
- *     $auth = AuthInterceptor::fromProvider($vaultCredentials, $endpoint);
+ * ```php
+ * use KaririCode\ServiceClient\Contract\CredentialProvider;
+ * use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
+ * use KaririCode\ServiceClient\Enum\Protocol;
+ * use KaririCode\ServiceClient\Core\Interceptor\AuthInterceptor;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $provider = new class implements CredentialProvider {
+ *     public function credentials(ServiceEndpoint $endpoint): array {
+ *         return ['X-Audience' => $endpoint->host];
+ *     }
+ * };
+ * $endpoint = new ServiceEndpoint('catalog.example', 443, Protocol::Http);
+ * $transport = RecordingTransport::answering(200, 'available');
+ * AuthInterceptor::fromProvider($provider, $endpoint)->intercept(
+ *     ServiceRequest::http('catalog', 'GET', '/items'), $transport->send(...),
+ * );
+ * assert($transport->last()->header('X-Audience') === 'catalog.example');
+ * ```
  *
  * References: ADR-001; OWASP ASVS 5.0 V13 (configuration and secrets).
  *

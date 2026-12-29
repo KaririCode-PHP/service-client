@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Core\Transport;
 
+use KaririCode\ServiceClient\Exception\TransportErrorException;
 use KaririCode\ServiceClient\Contract\BidirectionalTransport;
 use KaririCode\ServiceClient\Contract\Channel;
 use KaririCode\ServiceClient\Enum\Protocol;
-use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 
 // ── Transport: WebSocketTransport ────────────────────────────────────
@@ -29,8 +29,18 @@ use KaririCode\ServiceClient\ValueObject\ServiceRequest;
  *
  * Example:
  *
- *     $ws = new WebSocketTransport(static fn(ServiceRequest $request): Channel
- *         => new AmpChannel($request->metadata['_endpoint'] . $request->metadata['path'], $request->headers));
+ * ```php
+ * use KaririCode\ServiceClient\Core\Transport\WebSocketTransport;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\FakeChannel;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $transport = new WebSocketTransport(static fn(ServiceRequest $request): FakeChannel => new FakeChannel());
+ * $channel = $transport->connect(ServiceRequest::websocket('catalog', '/updates'));
+ * $channel->send('hello');
+ * assert($channel->receive()->body === 'hello');
+ * $channel->close();
+ * assert(!$channel->isOpen());
+ * ```
  *
  * References: ADR-002; RFC 6455.
  *
@@ -47,13 +57,13 @@ final readonly class WebSocketTransport implements BidirectionalTransport
     public function connect(ServiceRequest $request): Channel
     {
         if ($this->channelFactory === null) {
-            throw TransportException::webSocketFactoryMissing($request->service);
+            throw TransportErrorException::webSocketFactoryMissing($request->service);
         }
 
         $channel = ($this->channelFactory)($request);
 
         if (!$channel instanceof Channel) {
-            throw TransportException::webSocketFactoryReturnedNoChannel($request->service);
+            throw TransportErrorException::webSocketFactoryReturnedNoChannel($request->service);
         }
 
         return $channel;

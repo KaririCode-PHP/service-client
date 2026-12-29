@@ -9,6 +9,7 @@ use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\Core\Transport\SseTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -42,6 +43,7 @@ final class SseTransportTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aStatusOutside2xxFailsTheStream(): void
     {
         try {
@@ -54,6 +56,7 @@ final class SseTransportTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aResponseThatIsNotAnEventStreamFails(): void
     {
         $this->expectException(TransportException::class);
@@ -64,6 +67,7 @@ final class SseTransportTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aResponseWithoutAContentTypeFails(): void
     {
         $this->expectException(TransportException::class);
@@ -73,6 +77,7 @@ final class SseTransportTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function silenceLongerThanTheTimeoutFails(): void
     {
         $received = [];

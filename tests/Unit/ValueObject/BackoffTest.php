@@ -7,6 +7,7 @@ namespace KaririCode\ServiceClient\Tests\Unit\ValueObject;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\ValueObject\Backoff;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -78,14 +79,21 @@ final class BackoffTest extends TestCase
     public static function invalidSettings(): iterable
     {
         yield 'negative base delay' => [-1, 2.0, 100, 0.5, 'the base delay must not be negative'];
-        yield 'multiplier below 1' => [100, 0.99, 1_000, 0.5, 'the multiplier must be at least 1'];
+        yield 'multiplier below 1' => [100, 0.99, 1_000, 0.5, 'the multiplier must be finite and at least 1'];
+        yield 'multiplier NaN' => [100, NAN, 1_000, 0.5, 'the multiplier must be finite and at least 1'];
+        yield 'multiplier infinity' => [100, INF, 1_000, 0.5, 'the multiplier must be finite and at least 1'];
+        yield 'multiplier negative infinity' => [100, -INF, 1_000, 0.5, 'the multiplier must be finite and at least 1'];
         yield 'cap below the base' => [100, 2.0, 99, 0.5, 'the maximum delay must not be below the base delay'];
-        yield 'negative jitter' => [100, 2.0, 1_000, -0.01, 'the jitter must be between 0 and 1'];
-        yield 'jitter above 1' => [100, 2.0, 1_000, 1.01, 'the jitter must be between 0 and 1'];
+        yield 'negative jitter' => [100, 2.0, 1_000, -0.01, 'the jitter must be finite and between 0 and 1'];
+        yield 'jitter above 1' => [100, 2.0, 1_000, 1.01, 'the jitter must be finite and between 0 and 1'];
+        yield 'jitter NaN' => [100, 2.0, 1_000, NAN, 'the jitter must be finite and between 0 and 1'];
+        yield 'jitter infinity' => [100, 2.0, 1_000, INF, 'the jitter must be finite and between 0 and 1'];
+        yield 'jitter negative infinity' => [100, 2.0, 1_000, -INF, 'the jitter must be finite and between 0 and 1'];
     }
 
     #[DataProvider('invalidSettings')]
     #[Test]
+    #[Group('fail-closed')]
     public function rejectsSettingsOutOfRange(int $base, float $multiplier, int $max, float $jitter, string $reason): void
     {
         try {
@@ -95,6 +103,35 @@ final class BackoffTest extends TestCase
             self::assertSame(6490, $exception->getCode());
             self::assertStringContainsString("Invalid Backoff configuration: {$reason}.", $exception->getMessage());
         }
+    }
+
+    #[Test]
+    public function integerMaximumCapSaturatesWithoutFloatToIntegerOverflow(): void
+    {
+        $base = new Backoff(baseDelayMs: PHP_INT_MAX, multiplier: 1.0, maxDelayMs: PHP_INT_MAX, jitter: 0.0);
+        self::assertSame(PHP_INT_MAX, $base->delayMilliseconds(1));
+        self::assertSame(PHP_INT_MAX, $base->delayMilliseconds(10_000));
+        $exact = new Backoff(baseDelayMs: 9_007_199_254_740_993, multiplier: 1.0, maxDelayMs: PHP_INT_MAX, jitter: 0.0);
+        self::assertSame(9_007_199_254_740_993, $exact->delayMilliseconds(1));
+        self::assertSame(9_007_199_254_740_993, $exact->delayMilliseconds(2));
+        $growing = new Backoff(baseDelayMs: 100, maxDelayMs: PHP_INT_MAX, jitter: 0.0);
+        self::assertSame(PHP_INT_MAX, $growing->delayMilliseconds(10_000));
+    }
+
+    #[Test]
+    public function fullJitterAtTheIntegerMaximumStaysWithinTheCap(): void
+    {
+        $backoff = new Backoff(baseDelayMs: PHP_INT_MAX, maxDelayMs: PHP_INT_MAX, jitter: 1.0);
+        $delay = $backoff->delayMilliseconds(2);
+        self::assertGreaterThanOrEqual(0, $delay);
+        self::assertLessThanOrEqual(PHP_INT_MAX, $delay);
+    }
+
+    #[Test]
+    public function zeroBaseNeverProducesANonzeroDelayAfterExponentOverflow(): void
+    {
+        $backoff = new Backoff(baseDelayMs: 0, maxDelayMs: PHP_INT_MAX, jitter: 0.0);
+        self::assertSame(0, $backoff->delayMilliseconds(10_000));
     }
 
     #[Test]

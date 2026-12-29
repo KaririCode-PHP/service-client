@@ -9,6 +9,7 @@ use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\Exception\RequestException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -91,6 +92,21 @@ final class ServiceRequestTest extends TestCase
     }
 
     #[Test]
+    public function replacingAllCaseVariantsPreservesUnrelatedHeaderOrder(): void
+    {
+        $original = new ServiceRequest(
+            service: 'svc',
+            method: 'GET',
+            protocol: Protocol::Http,
+            headers: ['Auth' => 'old', 'Accept' => '*/*', 'AUTH' => 'older', 'X-Trace' => 'keep'],
+        );
+        $derived = $original->withHeaders(['auth' => 'first', 'AuTh' => 'last', 'X-New' => 'new']);
+
+        self::assertSame(['Auth' => 'old', 'Accept' => '*/*', 'AUTH' => 'older', 'X-Trace' => 'keep'], $original->headers);
+        self::assertSame(['Accept' => '*/*', 'X-Trace' => 'keep', 'AuTh' => 'last', 'X-New' => 'new'], $derived->headers);
+    }
+
+    #[Test]
     public function headerIsMatchedWithoutRegardToCase(): void
     {
         $request = new ServiceRequest(service: 'svc', method: 'GET', protocol: Protocol::Http, headers: ['Idempotency-Key' => 'k1']);
@@ -135,6 +151,7 @@ final class ServiceRequestTest extends TestCase
     /** @param array<string, string> $headers */
     #[DataProvider('invalidHeaders')]
     #[Test]
+    #[Group('fail-closed')]
     public function rejectsHeadersThatCouldInjectALine(array $headers): void
     {
         try {
@@ -148,6 +165,7 @@ final class ServiceRequestTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function withHeadersValidatesToo(): void
     {
         $this->expectException(RequestException::class);
@@ -166,6 +184,7 @@ final class ServiceRequestTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aTimeoutMustBePositive(): void
     {
         foreach ([0.0, -1.0] as $timeout) {

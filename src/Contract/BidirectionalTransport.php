@@ -27,8 +27,20 @@ use KaririCode\ServiceClient\ValueObject\ServiceRequest;
  *
  * Example:
  *
- *     $channel = $registry->bidirectionalTransport(Protocol::WebSocket)->connect($request);
- *     $channel->send(['subscribe' => 'prices']);
+ * ```php
+ * use KaririCode\ServiceClient\Contract\BidirectionalTransport;
+ * use KaririCode\ServiceClient\Core\Transport\WebSocketTransport;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\FakeChannel;
+ * use KaririCode\ServiceClient\Enum\Protocol;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $transport = new WebSocketTransport(static fn(ServiceRequest $request): FakeChannel => new FakeChannel());
+ * assert($transport instanceof BidirectionalTransport);
+ * assert($transport->supports(Protocol::WebSocket));
+ * $channel = $transport->connect(ServiceRequest::websocket('catalog', '/updates'));
+ * $channel->close();
+ * assert(!$channel->isOpen());
+ * ```
  *
  * References: ADR-001; RFC 6455 (WebSocket).
  *

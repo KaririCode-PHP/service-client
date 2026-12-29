@@ -10,6 +10,7 @@ use KaririCode\ServiceClient\Core\Transport\GraphqlTransport;
 use KaririCode\ServiceClient\Core\Transport\HttpTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -90,6 +91,7 @@ final class HttpTransportTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aRedirectIsReturnedNotFollowed(): void
     {
         $response = $this->send($this->request(path: '/redirect')->withHeaders(['Authorization' => 'Bearer secret']));
@@ -101,7 +103,9 @@ final class HttpTransportTest extends TestCase
     #[Test]
     public function repeatedHeadersAreJoined(): void
     {
-        self::assertSame('a, b', $this->send($this->request(path: '/headers'))->header('X-Multi'));
+        $response = $this->send($this->request(path: '/headers'));
+        self::assertSame('a, b', $response->header('X-Multi'));
+        self::assertSame('retained', $response->header('X-Adjacent'));
     }
 
     #[Test]
@@ -113,6 +117,7 @@ final class HttpTransportTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aBodyOverTheLimitIsRefused(): void
     {
         $this->expectException(TransportException::class);
@@ -123,6 +128,7 @@ final class HttpTransportTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aSlowAnswerTimesOut(): void
     {
         $start = hrtime(true);
@@ -139,6 +145,7 @@ final class HttpTransportTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aBodyThatStallsTimesOut(): void
     {
         $this->expectException(TransportException::class);
@@ -167,6 +174,56 @@ final class HttpTransportTest extends TestCase
         self::assertIsArray($response->body);
         self::assertSame('POST', $response->body['method']);
         self::assertSame('{"query":"{ ping }","variables":null}', $response->body['body']);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function rejectsAnUntrustedTlsPeer(): void
+    {
+        $server = proc_open(
+            command: [PHP_BINARY, dirname(__DIR__) . '/Fixture/tls-untrusted.php'],
+            descriptor_spec: [0 => ['null'], 1 => ['pipe', 'w'], 2 => ['null']],
+            pipes: $pipes,
+        );
+        self::assertIsResource($server);
+        try {
+            self::assertIsResource($pipes[1]);
+            stream_set_timeout($pipes[1], 5);
+            $address = fgets($pipes[1]);
+            self::assertIsString($address);
+            self::assertMatchesRegularExpression('/\A127\.0\.0\.1:[1-9][0-9]*\s*\z/', $address);
+            $request = ServiceRequest::http('svc', 'GET', '/')->withMetadata(['_endpoint' => 'https://' . trim($address)]);
+            $this->expectException(TransportException::class);
+            $this->expectExceptionCode(6410);
+            new HttpTransport(defaultTimeoutSeconds: 3.0)->send($request);
+        } finally {
+            fclose($pipes[1]);
+            self::assertSame(0, proc_close($server));
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function rejectsATrustedPeerWithAnotherName(): void
+    {
+        $server = RawServer::startTls()->trust();
+        $request = static fn(string $endpoint): ServiceRequest => new ServiceRequest(
+            service: 'svc',
+            method: 'GET',
+            protocol: Protocol::Http,
+            headers: RawServer::answer(["HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"]),
+            metadata: ['_endpoint' => $endpoint],
+        );
+
+        try {
+            self::assertSame('ok', $this->send($request($server->uri))->body);
+
+            $this->expectException(TransportException::class);
+            $this->expectExceptionCode(6410);
+            $this->send($request(str_replace('localhost', '127.0.0.1', $server->uri)));
+        } finally {
+            $server->stop();
+        }
     }
 
     private function send(ServiceRequest $request): ServiceResponse

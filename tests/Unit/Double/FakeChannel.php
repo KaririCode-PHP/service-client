@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Tests\Unit\Double;
 
+use KaririCode\ServiceClient\Exception\ChannelClosedException;
 use KaririCode\ServiceClient\Contract\Channel;
-use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
 /** An in-memory channel that echoes what it is sent. */
@@ -20,7 +20,7 @@ final class FakeChannel implements Channel
     public function send(mixed $payload): void
     {
         if ($this->closed) {
-            throw TransportException::channelClosed('fake');
+            throw ChannelClosedException::channelClosed('fake');
         }
 
         $this->sent[] = $payload;
@@ -30,7 +30,7 @@ final class FakeChannel implements Channel
     public function receive(): ServiceResponse
     {
         if ($this->closed) {
-            throw TransportException::channelClosed('fake');
+            throw ChannelClosedException::channelClosed('fake');
         }
 
         return new ServiceResponse(statusCode: 200, body: array_shift($this->sent));

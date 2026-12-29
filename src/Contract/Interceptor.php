@@ -26,13 +26,20 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     final class TenantHeader implements Interceptor
- *     {
- *         public function intercept(ServiceRequest $request, callable $next): ServiceResponse
- *         {
- *             return $next($request->withHeaders(['X-Tenant' => $this->tenant]));
- *         }
- *     }
+ * ```php
+ * use KaririCode\ServiceClient\Contract\Interceptor;
+ * use KaririCode\ServiceClient\Core\Interceptor\TimeoutInterceptor;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ * use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+ *
+ * $policy = new TimeoutInterceptor(4.0);
+ * assert($policy instanceof Interceptor);
+ * $response = $policy->intercept(
+ *     ServiceRequest::http('catalog', 'GET', '/items'),
+ *     static fn(ServiceRequest $request): ServiceResponse => new ServiceResponse(200, $request->timeoutSeconds),
+ * );
+ * assert($response->body === 4.0);
+ * ```
  *
  * References: ADR-001; gRPC "Interceptors". ARFA 1.3 P3: composition over
  * inheritance.

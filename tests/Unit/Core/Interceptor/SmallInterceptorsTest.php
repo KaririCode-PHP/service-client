@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Tests\Unit\Core\Interceptor;
 
+use KaririCode\ServiceClient\Exception\TimeoutException;
+use KaririCode\Exception\ExceptionCode;
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
+use KaririCode\ServiceClient\Exception\ScCode;
 use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\Core\Interceptor\LoggingInterceptor;
 use KaririCode\ServiceClient\Core\Interceptor\RateLimitInterceptor;
@@ -15,6 +18,7 @@ use KaririCode\ServiceClient\Tests\Unit\Double\FakeClock;
 use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -39,7 +43,7 @@ final class SmallInterceptorsTest extends TestCase
     public function timeoutMustBePositive(): void
     {
         $this->expectException(ConfigurationException::class);
-        $this->expectExceptionMessage('Invalid TimeoutInterceptor configuration: the default timeout must be greater than zero.');
+        $this->expectExceptionMessage('Invalid TimeoutInterceptor configuration: the default timeout must be finite and greater than zero.');
 
         new TimeoutInterceptor(0.0);
     }
@@ -139,7 +143,7 @@ final class SmallInterceptorsTest extends TestCase
     public function loggingRecordsAFailedCallAndRethrows(): void
     {
         $entries = [];
-        $failure = TransportException::timeout('payments', 1.0);
+        $failure = TimeoutException::timeout('payments', 1.0);
         $logging = new LoggingInterceptor(static function (string $message, array $context) use (&$entries): void {
             $entries[] = [$message, $context];
         });
@@ -153,10 +157,77 @@ final class SmallInterceptorsTest extends TestCase
 
         [$message, $context] = $entries[0];
         self::assertSame('ServiceClient call failed', $message);
-        self::assertSame($failure->getMessage(), $context['error']);
+        self::assertSame('SC_6411', $context['error']);
         self::assertSame('payments', $context['service']);
         self::assertArrayNotHasKey('status', $context);
         self::assertIsFloat($context['duration_ms']);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function unaryFailureDiagnosticsNeverIncludeForeignExceptionText(): void
+    {
+        $this->assertFailureDiagnosticIsSafe(new \RuntimeException('synthetic private failure material', 6411), 'external_failure');
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function unaryFailureDiagnosticsNeverIncludeComponentExceptionText(): void
+    {
+        $this->assertFailureDiagnosticIsSafe(TimeoutException::timeout('synthetic private failure material', 1.0), 'SC_6411');
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function unaryDiagnosticsDoNotInventServiceCodesForOtherCodeBlocks(): void
+    {
+        $this->assertFailureDiagnosticIsSafe(new class (ExceptionCode::InvalidPrefix, 'synthetic private failure material') extends \KaririCode\Exception\RuntimeException implements TransportException {}, 'external_failure');
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aLoggerFailureCannotReplaceTheOriginalUnaryFailure(): void
+    {
+        $failure = TimeoutException::timeout('payments', 1.0);
+        $logging = new LoggingInterceptor(static function (): void {
+            throw new \RuntimeException('logger unavailable');
+        });
+        try {
+            $logging->intercept($this->request(), new RecordingTransport($failure)->send(...));
+            self::fail('the upstream failure must surface');
+        } catch (\Throwable $caught) {
+            self::assertSame($failure, $caught);
+        }
+    }
+
+    #[Test]
+    public function aLoggerFailureCannotTurnASuccessfulUnaryDispatchIntoAnError(): void
+    {
+        $logging = new LoggingInterceptor(static function (): void {
+            throw new \RuntimeException('logger unavailable');
+        });
+        $response = new ServiceResponse(statusCode: 201, body: null);
+        $transport = new RecordingTransport($response);
+
+        self::assertSame($response, $logging->intercept($this->request(), $transport->send(...)));
+        self::assertCount(1, $transport->requests);
+    }
+
+    private function assertFailureDiagnosticIsSafe(\Throwable $failure, string $expected): void
+    {
+        $entries = [];
+        $logging = new LoggingInterceptor(static function (string $message, array $context) use (&$entries): void {
+            $entries[] = [$message, $context];
+        });
+        try {
+            $logging->intercept($this->request(), new RecordingTransport($failure)->send(...));
+            self::fail('the upstream failure must surface');
+        } catch (\Throwable $caught) {
+            self::assertSame($failure, $caught);
+        }
+        self::assertCount(1, $entries);
+        self::assertSame($expected, $entries[0][1]['error']);
+        self::assertStringNotContainsString('synthetic private failure material', json_encode($entries, JSON_THROW_ON_ERROR));
     }
 
     // ── Rate limit ───────────────────────────────────────────────────────
@@ -263,9 +334,10 @@ final class SmallInterceptorsTest extends TestCase
     }
 
     #[Test]
-    public function theBucketRejectsAnEmptyCapacityOrRate(): void
+    #[Group('fail-closed')]
+    public function theBucketRejectsACapacityBelowOneOrARateThatIsNotPositive(): void
     {
-        foreach ([[0.5, 1.0], [1.0, 0.0]] as [$capacity, $rate]) {
+        foreach ([[0.5, 1.0], [1.0, 0.0], [NAN, 1.0], [1.0, NAN]] as [$capacity, $rate]) {
             try {
                 new RateLimitInterceptor(maxTokens: $capacity, refillRate: $rate);
                 self::fail('the settings must be rejected');

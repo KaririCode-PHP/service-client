@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Tests\Unit\Core\Interceptor;
 
+use KaririCode\ServiceClient\Exception\TransportErrorException;
+use KaririCode\ServiceClient\Exception\ConnectionFailedException;
+use KaririCode\ServiceClient\Exception\TimeoutException;
+use KaririCode\ServiceClient\Exception\InvalidPathException;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\Exception\RequestException;
 use KaririCode\ServiceClient\Exception\TransportException;
@@ -13,7 +17,9 @@ use KaririCode\ServiceClient\ValueObject\Backoff;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class RetryInterceptorTest extends TestCase
@@ -85,6 +91,25 @@ final class RetryInterceptorTest extends TestCase
     }
 
     #[Test]
+    public function theInjectedWaitReceivesTheExactIntegerDelayCap(): void
+    {
+        $transport = new RecordingTransport(new ServiceResponse(503, null), new ServiceResponse(200, 'ok'));
+        $retry = new RetryInterceptor(
+            maxAttempts: 2,
+            backoff: new Backoff(baseDelayMs: PHP_INT_MAX, maxDelayMs: PHP_INT_MAX, jitter: 0.0),
+            sleep: function (int $delay): void {
+                $this->waits[] = $delay;
+            },
+        );
+
+        $response = $retry->intercept(ServiceRequest::http('svc', 'GET', '/'), $transport->send(...));
+
+        self::assertSame(200, $response->statusCode);
+        self::assertSame([PHP_INT_MAX], $this->waits);
+        self::assertCount(2, $transport->requests);
+    }
+
+    #[Test]
     public function oneAttemptMeansNoRetry(): void
     {
         $transport = RecordingTransport::answering(503);
@@ -100,8 +125,8 @@ final class RetryInterceptorTest extends TestCase
     public function connectionFailuresAndTimeoutsOfARepeatableRequestAreRepeated(): void
     {
         $transport = new RecordingTransport(
-            TransportException::connectionFailed('svc', 'Connection refused'),
-            TransportException::timeout('svc', 1.0),
+            ConnectionFailedException::streamNotOpened('svc', new \RuntimeException('Connection refused')),
+            TimeoutException::timeout('svc', 1.0),
             new ServiceResponse(statusCode: 200, body: 'ok'),
         );
 
@@ -113,9 +138,10 @@ final class RetryInterceptorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aTimeoutOfAPostIsNotRepeated(): void
     {
-        $failure = TransportException::timeout('payments', 2.0);
+        $failure = TimeoutException::timeout('payments', 2.0);
         $transport = new RecordingTransport($failure, new ServiceResponse(statusCode: 200, body: 'ok'));
 
         try {
@@ -128,9 +154,10 @@ final class RetryInterceptorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function otherTransportFailuresAreNotRepeated(): void
     {
-        $failure = TransportException::transportError('svc', 'no gRPC invoker is configured');
+        $failure = TransportErrorException::grpcInvokerMissing('svc');
         $transport = new RecordingTransport($failure, new ServiceResponse(statusCode: 200, body: 'ok'));
 
         try {
@@ -143,9 +170,27 @@ final class RetryInterceptorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
+    public function aForeignFailureCannotClaimARetryableCode(): void
+    {
+        $failure = new class (\KaririCode\ServiceClient\Exception\ScCode::ConnectionFailed, 'foreign failure') extends \KaririCode\Exception\RuntimeException implements TransportException {};
+        $transport = new RecordingTransport($failure, new ServiceResponse(statusCode: 200, body: 'ok'));
+
+        try {
+            $this->retry()->intercept(ServiceRequest::http('svc', 'GET', '/'), $transport->send(...));
+            self::fail('the foreign failure must surface');
+        } catch (TransportException $exception) {
+            self::assertSame($failure, $exception);
+            self::assertCount(1, $transport->requests);
+            self::assertSame([], $this->waits);
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
     public function otherExceptionsPassThroughAtOnce(): void
     {
-        $failure = RequestException::invalidPath();
+        $failure = InvalidPathException::invalidPath();
         $transport = new RecordingTransport($failure, new ServiceResponse(statusCode: 200, body: 'ok'));
 
         try {
@@ -160,8 +205,8 @@ final class RetryInterceptorTest extends TestCase
     #[Test]
     public function theLastFailureSurfacesWhenTheAttemptsRunOut(): void
     {
-        $last = TransportException::connectionFailed('svc', 'third');
-        $transport = new RecordingTransport(TransportException::connectionFailed('svc', 'first'), TransportException::connectionFailed('svc', 'second'), $last);
+        $last = ConnectionFailedException::streamNotOpened('svc', new \RuntimeException('third'));
+        $transport = new RecordingTransport(ConnectionFailedException::streamNotOpened('svc', new \RuntimeException('first')), ConnectionFailedException::streamNotOpened('svc', new \RuntimeException('second')), $last);
 
         try {
             $this->retry(maxAttempts: 3)->intercept(ServiceRequest::http('svc', 'GET', '/'), $transport->send(...));
@@ -222,9 +267,11 @@ final class RetryInterceptorTest extends TestCase
     }
 
     #[Test]
-    public function anInvalidRetryAfterFallsBackToTheBackoff(): void
+    #[TestWith(['soon'])]
+    #[TestWith(["Mon\0x"])]
+    public function anInvalidRetryAfterFallsBackToTheBackoff(string $retryAfter): void
     {
-        $transport = new RecordingTransport(new ServiceResponse(statusCode: 503, body: null, headers: ['Retry-After' => 'soon']), new ServiceResponse(statusCode: 200, body: 'ok'));
+        $transport = new RecordingTransport(new ServiceResponse(statusCode: 503, body: null, headers: ['Retry-After' => $retryAfter]), new ServiceResponse(statusCode: 200, body: 'ok'));
 
         $this->retry()->intercept(ServiceRequest::http('svc', 'GET', '/'), $transport->send(...));
 

@@ -4,23 +4,29 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Core\Transport;
 
+use KaririCode\ServiceClient\Exception\TimeoutException;
+use KaririCode\ServiceClient\Exception\InvalidMethodException;
+use KaririCode\ServiceClient\Exception\ConnectionFailedException;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\Exception\RequestException;
 use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 
 // ── Transport: HttpStream ────────────────────────────────────────────
-// Opens an HTTP request as a PHP stream; status and headers.
+// Sends an HTTP request over a socket; status and headers.
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Opens an HTTP request through PHP's http stream wrapper and reads the
- * status line and headers; HttpTransport and SseTransport read the body
- * from the stream it returns. Shared rules: the URL is the endpoint's base
- * URI, a slash and the request's `path` metadata; the method must be a
- * token and the path free of spaces and control characters; redirects are
- * returned, never followed, so credentials never reach another origin;
- * TLS peers are verified; a failure names its cause, never the URL.
+ * Opens a connection, sends an HTTP/1.1 request over it and reads the status
+ * and headers of the answer (HttpResponseHead); HttpTransport and
+ * SseTransport read the body from the stream it returns, with
+ * HttpResponseBody. Shared rules: HttpRequestTarget says where the request
+ * goes; the method must be a token; redirects are returned, never followed,
+ * so credentials never reach another origin; TLS peers are verified; a
+ * failure names its cause, never the URL. The request is the one
+ * PHP's http wrapper sends, the `user_agent` and `from` settings of php.ini
+ * included; the wrapper itself cannot tell a whole header section from one
+ * that stalled (ADR-014). Response headers have no size limit.
  *
  * Preconditions: the request went through ServiceClient, which adds the
  * `_endpoint` metadata.
@@ -31,12 +37,13 @@ use KaririCode\ServiceClient\ValueObject\ServiceRequest;
  *
  * Example:
  *
- *     [$stream, $status, $headers] = new HttpStream()->open(request: $request, method: 'GET', body: null, timeout: 5.0);
+ *     [$stream, $status, $headers, $lines] = new HttpStream()->open(request: $request, method: 'GET', body: null, timeout: 5.0);
  *
- * References: ADR-008; RFC 9110 §9.1 (methods), §15.4 (redirection);
- * PHP manual, "HTTP context options"; CWE-601, CWE-200.
+ * References: ADR-008, ADR-014; RFC 9110 §9.1 (methods), §15.4
+ * (redirection); RFC 9112 §3 (request line); PHP manual, "SSL context
+ * options"; CWE-601, CWE-200.
  *
- * @see https://www.php.net/manual/en/context.http.php
+ * @see https://www.php.net/manual/en/context.ssl.php
  *
  * @internal
  */
@@ -45,149 +52,158 @@ final readonly class HttpStream
     /** An HTTP method: an RFC 9110 token. */
     private const string METHOD = '/\A[!#$%&\'*+\-.^_`|~0-9A-Za-z]+\z/';
 
-    /** A request path: no space or control character. */
-    private const string PATH = '/\A[^\x00-\x20\x7F]*\z/';
-
-    /** The status line of a response: its code. */
-    private const string STATUS_LINE = '~\AHTTP/\d(?:\.\d)? (\d{3})~';
+    /** The longest timeout given to PHP, in seconds: about 31 years, which its integers hold on every platform. */
+    private const float LONGEST_TIMEOUT = 1e9;
 
     /**
      * Sends the request, with its headers, and returns the open body
-     * stream, the status and the response headers.
+     * stream, the status, the response headers as a map and their raw
+     * lines. A chunked body is still in its chunks.
      *
-     * @return array{0: resource, 1: int, 2: array<string, string>}
+     * @return array{0: resource, 1: int, 2: array<string, string>, 3: list<string>}
      *
      * @throws RequestException       When the method or the path cannot be sent
      * @throws ConfigurationException When the request has no endpoint
-     * @throws TransportException     When the connection fails or times out
+     * @throws TransportException     When the connection fails or times out, or the answer has no whole header section
      */
     public function open(ServiceRequest $request, string $method, ?string $body, ?float $timeout): array
     {
         if (preg_match(self::METHOD, $method) !== 1) {
-            throw RequestException::methodNotAToken();
+            throw InvalidMethodException::methodNotAToken();
         }
 
-        $stream = $this->connect(url: $this->url($request), request: $request, context: $this->context(method: $method, headers: $request->headers, body: $body, timeout: $timeout), timeout: $timeout);
-        $lines = $this->headerLines($stream);
-
-        return [$stream, $this->status($lines), $this->headers($lines)];
-    }
-
-    /** @throws RequestException|ConfigurationException When the URL cannot be built */
-    private function url(ServiceRequest $request): string
-    {
-        $base = $request->metadata['_endpoint'] ?? null;
-        $path = $request->metadata['path'] ?? '';
-
-        if (!is_string($base)) {
-            throw ConfigurationException::requestWithoutEndpoint();
-        }
-
-        if (!is_string($path) || preg_match(self::PATH, $path) !== 1) {
-            throw RequestException::invalidPath();
-        }
-
-        return rtrim($base, '/') . '/' . ltrim($path, '/');
-    }
-
-    /**
-     * @param array<string, string> $headers
-     *
-     * @return resource
-     */
-    private function context(string $method, array $headers, ?string $body, ?float $timeout)
-    {
-        $lines = [];
-
-        foreach ($headers as $name => $value) {
-            $lines[] = $name . ': ' . $value;
-        }
-
-        $http = [
-            'method' => $method,
-            'header' => $lines,
-            'ignore_errors' => true,
-            'follow_location' => 0,
-            'protocol_version' => 1.1,
-        ];
-
-        if ($body !== null) {
-            $http['content'] = $body;
-        }
-
-        if ($timeout !== null) {
-            $http['timeout'] = $timeout;
-        }
-
-        return stream_context_create(['http' => $http, 'ssl' => ['verify_peer' => true, 'verify_peer_name' => true]]);
-    }
-
-    /**
-     * @param resource $context
-     *
-     * @return resource
-     *
-     * @throws TransportException When the stream cannot be opened
-     */
-    private function connect(string $url, ServiceRequest $request, $context, ?float $timeout)
-    {
-        $warning = '';
-        set_error_handler(static function (int $level, string $message) use (&$warning): bool {
-            $warning = $message;
-
-            return true;
-        });
-
-        $start = hrtime(true);
+        $target = HttpRequestTarget::of($request);
+        $seconds = self::seconds($timeout);
+        $stream = $this->connect(target: $target, service: $request->service, timeout: $seconds);
 
         try {
-            $stream = fopen(filename: $url, mode: 'r', use_include_path: false, context: $context);
+            $this->send(stream: $stream, message: $this->message(method: $method, target: $target, request: $request, body: $body));
+            [$status, $lines] = new HttpResponseHead(stream: $stream, service: $request->service, timeout: $seconds)->read();
+        } catch (TransportException $failure) {
+            fclose($stream);
+
+            throw $failure;
+        }
+
+        return [$stream, $status, $this->headers($lines), $lines];
+    }
+
+    /** The seconds a read may take: the timeout, or PHP's default_socket_timeout. */
+    public static function seconds(?float $timeout): float
+    {
+        return $timeout ?? (float) ini_get('default_socket_timeout');
+    }
+
+    /**
+     * Read a singleton directly from the raw header lines of the answer.
+     * Unlike the combined header map, the raw occurrence count cannot be
+     * hidden by a malformed quoted parameter spanning two header lines.
+     *
+     * @param list<string> $lines
+     *
+     * @return string|null A value only when exactly one occurrence exists.
+     */
+    public function singletonHeader(array $lines, string $name): ?string
+    {
+        $value = null;
+        foreach ($lines as $line) {
+            $parts = explode(separator: ':', string: $line, limit: 2);
+            if (count($parts) !== 2 || strcasecmp($parts[0], $name) !== 0) {
+                continue;
+            }
+
+            if ($value !== null) {
+                return null;
+            }
+            $value = trim($parts[1]);
+        }
+
+        return $value;
+    }
+
+    /**
+     * @return resource
+     *
+     * @throws TransportException When the connection cannot be opened
+     */
+    private function connect(HttpRequestTarget $target, string $service, float $timeout)
+    {
+        $limit = min($timeout, self::LONGEST_TIMEOUT);
+        $reason = '';
+        $start = hrtime(true);
+        // PHP warns of what it also returns, and names the address in the warning.
+        set_error_handler(static fn(int $level, string $message): bool => true);
+
+        try {
+            $stream = stream_socket_client(
+                address: $target->address(),
+                error_message: $reason,
+                timeout: $limit,
+                context: stream_context_create(['ssl' => ['verify_peer' => true, 'verify_peer_name' => true]]),
+            );
         } finally {
             restore_error_handler();
         }
 
         if ($stream !== false) {
+            stream_set_timeout(stream: $stream, seconds: (int) $limit, microseconds: (int) ceil(($limit - floor($limit)) * 1e6));
+
             return $stream;
         }
 
-        $reason = preg_match(pattern: '/failed to open stream: (.+)\z/is', subject: $warning, matches: $match) === 1 ? rtrim(trim($match[1]), '.!') : 'the stream could not be opened';
-        $elapsed = (float) (hrtime(true) - $start) / 1e9;
+        $this->notConnected(service: $service, reason: $reason, timeout: $timeout, elapsed: (float) (hrtime(true) - $start) / 1e9);
+    }
 
-        // The wrapper reports a timeout as "HTTP request failed": a failure
-        // that took the whole timeout is one.
-        throw $timeout !== null && ($elapsed >= 0.95 * $timeout || stripos($reason, 'timed out') !== false)
-            ? TransportException::timeout($request->service, $timeout)
-            : TransportException::streamNotOpened(service: $request->service, previous: new \ErrorException($reason));
+    /** A TLS handshake that times out has no reason of its own: a failure that took the whole timeout is one. */
+    private function notConnected(string $service, ?string $reason, float $timeout, float $elapsed): never
+    {
+        $reason = $reason === null || $reason === '' ? 'the connection could not be opened' : $reason;
+
+        throw $timeout > 0.0 && ($elapsed >= 0.95 * $timeout || stripos($reason, 'timed out') !== false)
+            ? TimeoutException::timeout($service, $timeout)
+            : ConnectionFailedException::streamNotOpened(service: $service, previous: new \ErrorException($reason));
+    }
+
+    /** The request as it goes over the wire. A header of the request replaces the one that would be added. */
+    private function message(string $method, HttpRequestTarget $target, ServiceRequest $request, ?string $body): string
+    {
+        $added = [
+            'Authorization' => $target->credentials === '' ? '' : 'Basic ' . base64_encode($target->credentials),
+            'From' => (string) ini_get('from'),
+            'Host' => $target->authority(),
+            'Connection' => 'close',
+            'User-Agent' => (string) ini_get('user_agent'),
+            'Content-Length' => $body === null || $body === '' ? '' : (string) strlen($body),
+        ];
+        $lines = [$method . ' ' . $target->path . ' HTTP/1.1'];
+
+        foreach ($added as $name => $value) {
+            if ($value !== '' && $request->header($name) === null) {
+                $lines[] = $name . ': ' . $value;
+            }
+        }
+
+        foreach ($request->headers as $name => $value) {
+            $lines[] = $name . ': ' . $value;
+        }
+
+        return implode("\r\n", $lines) . "\r\n\r\n" . ($body ?? '');
     }
 
     /**
-     * The response's header lines, from its status line on.
+     * Sends what the service accepts: one may answer, with a 413 for example, before it has the whole request.
      *
      * @param resource $stream
-     *
-     * @return list<string>
      */
-    private function headerLines($stream): array
+    private function send($stream, string $message): void
     {
-        /** @var mixed $raw the http wrapper stores the header lines here; Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
-        $raw = stream_get_meta_data($stream)['wrapper_data'] ?? [];
-        $lines = [];
+        set_error_handler(static fn(int $level, string $message): bool => true);
 
-        foreach (is_array($raw) ? $raw : [] as $line) {
-            if (!is_string($line)) {
-                continue;
-            }
-
-            $lines = preg_match(self::STATUS_LINE, $line) === 1 ? [$line] : [...$lines, $line];
+        try {
+            fwrite($stream, $message);
+        } finally {
+            restore_error_handler();
         }
-
-        return $lines;
-    }
-
-    /** @param list<string> $lines */
-    private function status(array $lines): int
-    {
-        return preg_match(pattern: self::STATUS_LINE, subject: $lines[0] ?? '', matches: $match) === 1 ? (int) $match[1] : 0;
     }
 
     /**
@@ -202,14 +218,14 @@ final readonly class HttpStream
     {
         $headers = [];
 
-        foreach (array_slice($lines, 1) as $line) {
+        foreach ($lines as $line) {
             $colon = strpos($line, ':');
 
             if ($colon === false) {
                 continue;
             }
 
-            $name = trim(substr(string: $line, offset: 0, length: $colon));
+            $name = substr(string: $line, offset: 0, length: $colon);
             $value = trim(substr($line, $colon + 1));
             $headers[$name] = isset($headers[$name]) ? $headers[$name] . ', ' . $value : $value;
         }

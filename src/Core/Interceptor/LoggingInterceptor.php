@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace KaririCode\ServiceClient\Core\Interceptor;
 
 use KaririCode\ServiceClient\Contract\Interceptor;
+use KaririCode\ServiceClient\Contract\StreamInterceptor;
+use KaririCode\ServiceClient\Exception\ScCode;
+use KaririCode\ServiceClient\Exception\ServiceClientException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
@@ -15,9 +18,10 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 /**
  * Logs each call through a closure with the signature of PSR-3's info():
  * a message and a context with the service, method, protocol, status (or
- * the error message) and duration. Nothing that may carry a secret is
- * logged: no headers, payloads, bodies or URLs, and the package's
- * exception messages leave them out too.
+ * a stable failure code) and duration. Exceptions may carry arbitrary
+ * sensitive text, including from custom transports and legacy constructors;
+ * no exception message, header, payload, body or URL is logged. The optional
+ * diagnostic callback cannot replace the result or the original failure.
  *
  * Preconditions: none.
  *
@@ -27,7 +31,20 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $logging = new LoggingInterceptor($logger->info(...));
+ * ```php
+ * use KaririCode\ServiceClient\Core\Interceptor\LoggingInterceptor;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $entries = [];
+ * $policy = new LoggingInterceptor(static function (string $message, array $context) use (&$entries): void {
+ *     $entries[] = $context;
+ * });
+ * $transport = RecordingTransport::answering(200, 'available');
+ * $response = $policy->intercept(ServiceRequest::http('catalog', 'GET', '/items'), $transport->send(...));
+ * assert($response->body === 'available');
+ * assert($entries[0]['service'] === 'catalog');
+ * ```
  *
  * References: ADR-001; PSR-3; OWASP ASVS 5.0 V16 (security logging).
  *
@@ -35,7 +52,7 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * @api
  */
-final readonly class LoggingInterceptor implements Interceptor
+final readonly class LoggingInterceptor implements Interceptor, StreamInterceptor
 {
     /** @param \Closure(string, array<string, mixed>): void $logger */
     public function __construct(private \Closure $logger) {}
@@ -49,14 +66,55 @@ final readonly class LoggingInterceptor implements Interceptor
         try {
             $response = $next($request);
         } catch (\Throwable $exception) {
-            ($this->logger)('ServiceClient call failed', [...$context, 'error' => $exception->getMessage(), 'duration_ms' => $this->elapsed($start)]);
+            $this->report('ServiceClient call failed', [...$context, 'error' => $this->failureCode($exception), 'duration_ms' => $this->elapsed($start)]);
 
             throw $exception;
         }
 
-        ($this->logger)('ServiceClient call completed', [...$context, 'status' => $response->statusCode, 'duration_ms' => $this->elapsed($start)]);
+        $this->report('ServiceClient call completed', [...$context, 'status' => $response->statusCode, 'duration_ms' => $this->elapsed($start)]);
 
         return $response;
+    }
+
+    #[\Override]
+    public function interceptStream(ServiceRequest $request, callable $next): \Generator
+    {
+        $start = hrtime(true);
+        $outcome = 'cancelled';
+
+        try {
+            yield from $next($request);
+            $outcome = 'completed';
+        } catch (\Throwable $failure) {
+            $outcome = 'failed';
+
+            throw $failure;
+        } finally {
+            $this->report('ServiceClient stream ended', [
+                'service' => $request->service,
+                'outcome' => $outcome,
+                'duration_ms' => $this->elapsed($start),
+            ]);
+        }
+    }
+
+    private function failureCode(\Throwable $failure): string
+    {
+        $code = $failure->getCode();
+
+        return $failure instanceof ServiceClientException && is_int($code) && ScCode::tryFrom($code) !== null
+            ? ScCode::prefix() . '_' . $code
+            : 'external_failure';
+    }
+
+    /** @param array<string, mixed> $context */
+    private function report(string $message, array $context): void
+    {
+        try {
+            ($this->logger)($message, $context);
+        } catch (\Throwable) {
+            // Optional diagnostics are not an execution or admission authority.
+        }
     }
 
     private function elapsed(int $start): float

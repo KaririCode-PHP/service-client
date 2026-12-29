@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Core;
 
+use KaririCode\ServiceClient\Exception\InvalidConfigurationException;
 use KaririCode\ServiceClient\Contract\Interceptor;
 use KaririCode\ServiceClient\Contract\StreamInterceptor;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
@@ -18,7 +19,7 @@ use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
  * the resolver), the interceptors that run after the global ones, and a
  * default timeout for its requests that have none.
  *
- * Preconditions: a default timeout, when given, is greater than zero.
+ * Preconditions: a default timeout, when given, is finite and greater than zero.
  *
  * Thread-safety: immutable.
  *
@@ -26,11 +27,18 @@ use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
  *
  * Example:
  *
- *     $factory->configureService('payments', new ServiceConfiguration(
- *         endpoint: new ServiceEndpoint(host: 'payments.internal', port: 443, protocol: Protocol::Http),
- *         interceptors: [AuthInterceptor::bearer($token), new CircuitBreakerInterceptor()],
- *         defaultTimeoutSeconds: 2.0,
- *     ));
+ * ```php
+ * use KaririCode\ServiceClient\Core\ServiceConfiguration;
+ * use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
+ * use KaririCode\ServiceClient\Enum\Protocol;
+ * use KaririCode\ServiceClient\Core\Interceptor\TimeoutInterceptor;
+ *
+ * $endpoint = new ServiceEndpoint('catalog.example', 443, Protocol::Http);
+ * $policy = new TimeoutInterceptor(2.0);
+ * $config = new ServiceConfiguration($endpoint, [$policy], defaultTimeoutSeconds: 3.0);
+ * assert($config->endpoint === $endpoint && $config->interceptors === [$policy]);
+ * assert($config->defaultTimeoutSeconds === 3.0);
+ * ```
  *
  * References: ADR-001, ADR-004. ARFA 1.3 P2: immutable values.
  *
@@ -44,7 +52,7 @@ final readonly class ServiceConfiguration
      * @param list<Interceptor>       $interceptors
      * @param list<StreamInterceptor> $streamInterceptors
      *
-     * @throws ConfigurationException When the default timeout is not greater than zero
+     * @throws ConfigurationException When the default timeout is not finite and positive
      */
     public function __construct(
         public ServiceEndpoint $endpoint,
@@ -52,8 +60,8 @@ final readonly class ServiceConfiguration
         public array $streamInterceptors = [],
         public ?float $defaultTimeoutSeconds = null,
     ) {
-        if ($defaultTimeoutSeconds !== null && $defaultTimeoutSeconds <= 0.0) {
-            throw ConfigurationException::defaultTimeoutNotPositive('ServiceConfiguration');
+        if ($defaultTimeoutSeconds !== null && (!($defaultTimeoutSeconds > 0.0 && $defaultTimeoutSeconds < INF))) {
+            throw InvalidConfigurationException::defaultTimeoutNotPositive('ServiceConfiguration');
         }
     }
 }

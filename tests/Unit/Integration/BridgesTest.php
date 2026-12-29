@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Tests\Unit\Integration;
 
+use KaririCode\ServiceClient\Exception\ConnectionFailedException;
+use KaririCode\ServiceClient\Exception\TimeoutException;
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\CircuitOpenException;
 use KaririCode\ServiceClient\Exception\TransportException;
@@ -17,6 +19,7 @@ use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
 use KaririCode\ServiceClient\Tests\Unit\Double\Rejection;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -61,6 +64,7 @@ final class BridgesTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aRejectionBecomesCircuitOpenForTheService(): void
     {
         $rejection = new Rejection(retryAfterSeconds: 17);
@@ -93,7 +97,7 @@ final class BridgesTest extends TestCase
     #[Test]
     public function otherFailuresPassUnchanged(): void
     {
-        $failure = TransportException::connectionFailed('payments', 'refused');
+        $failure = ConnectionFailedException::streamNotOpened('payments', new \RuntimeException('refused'));
         $breaker = new FakeCircuitBreaker();
 
         try {
@@ -122,6 +126,7 @@ final class BridgesTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aDeniedCallIsAnsweredLocallyWith429(): void
     {
         $transport = new RecordingTransport();
@@ -175,7 +180,7 @@ final class BridgesTest extends TestCase
     {
         $spans = [];
         $metrics = [];
-        $failure = TransportException::timeout('payments', 2.0);
+        $failure = TimeoutException::timeout('payments', 2.0);
 
         try {
             $this->observability($spans, $metrics)->intercept($this->request(), new RecordingTransport($failure)->send(...));
@@ -184,11 +189,31 @@ final class BridgesTest extends TestCase
             self::assertSame($failure, $exception);
         }
 
-        self::assertSame($failure->getMessage(), $spans[0][1]['error']);
+        self::assertSame('SC_6411', $spans[0][1]['error']);
         self::assertSame('payments', $spans[0][1]['service']);
         self::assertIsFloat($spans[0][1]['duration_ms']);
         self::assertArrayNotHasKey('status', $spans[0][1]);
         self::assertSame(['service_client_errors_total', 1.0, ['service' => 'payments']], $metrics[0]);
+    }
+
+    #[Test]
+    public function foreignFailureDiagnosticsAreRedactedWithoutReplacingTheFailure(): void
+    {
+        $spans = [];
+        $metrics = [];
+        $failure = new \RuntimeException('Private application diagnostic', 6411);
+
+        try {
+            $this->observability($spans, $metrics)->intercept($this->request(), new RecordingTransport($failure)->send(...));
+            self::fail('the original failure must surface');
+        } catch (\RuntimeException $caught) {
+            self::assertSame($failure, $caught);
+        }
+
+        self::assertCount(1, $spans);
+        self::assertSame('external_failure', $spans[0][1]['error']);
+        self::assertStringNotContainsString($failure->getMessage(), json_encode($spans, JSON_THROW_ON_ERROR));
+        self::assertSame([['service_client_errors_total', 1.0, ['service' => 'payments']]], $metrics);
     }
 
     #[Test]
@@ -217,7 +242,7 @@ final class BridgesTest extends TestCase
 
         $this->expectException(TransportException::class);
 
-        new ObservabilityBridge()->intercept($this->request(), new RecordingTransport(TransportException::timeout('payments', 1.0))->send(...));
+        new ObservabilityBridge()->intercept($this->request(), new RecordingTransport(TimeoutException::timeout('payments', 1.0))->send(...));
     }
 
     private function request(): ServiceRequest

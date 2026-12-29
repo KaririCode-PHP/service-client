@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\ValueObject;
 
+use KaririCode\ServiceClient\Exception\InvalidConfigurationException;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 
 // ── Value Object: Backoff ────────────────────────────────────────────
@@ -18,8 +19,8 @@ use KaririCode\ServiceClient\Exception\ConfigurationException;
  * delay]); 0 waits the exact delay; the default 0.5 waits between half the
  * delay and all of it. The cap is never exceeded.
  *
- * Preconditions: baseDelayMs ≥ 0, multiplier ≥ 1, maxDelayMs ≥
- * baseDelayMs, 0 ≤ jitter ≤ 1; the constructor rejects anything else.
+ * Preconditions: baseDelayMs ≥ 0, finite multiplier ≥ 1, maxDelayMs ≥
+ * baseDelayMs, finite 0 ≤ jitter ≤ 1; the constructor rejects anything else.
  *
  * Thread-safety: immutable; delayMilliseconds() draws from random_int().
  *
@@ -27,7 +28,14 @@ use KaririCode\ServiceClient\Exception\ConfigurationException;
  *
  * Example:
  *
- *     $retry = new RetryInterceptor(maxAttempts: 4, backoff: new Backoff(baseDelayMs: 100, maxDelayMs: 2_000));
+ * ```php
+ * use KaririCode\ServiceClient\ValueObject\Backoff;
+ *
+ * $backoff = new Backoff(baseDelayMs: 100, multiplier: 2.0, maxDelayMs: 500, jitter: 0.0);
+ * assert($backoff->delayMilliseconds(1) === 100);
+ * assert($backoff->delayMilliseconds(2) === 200);
+ * assert($backoff->delayMilliseconds(4) === 500);
+ * ```
  *
  * References: ADR-009; Brooker, "Exponential Backoff And Jitter", AWS
  * Architecture Blog (2015).
@@ -46,10 +54,10 @@ final readonly class Backoff
         public float $jitter = 0.5,
     ) {
         match (true) {
-            $baseDelayMs < 0 => throw ConfigurationException::backoffBaseDelayNegative(),
-            $multiplier < 1.0 => throw ConfigurationException::backoffMultiplierBelowOne(),
-            $maxDelayMs < $baseDelayMs => throw ConfigurationException::backoffMaximumBelowBase(),
-            $jitter < 0.0 || $jitter > 1.0 => throw ConfigurationException::backoffJitterOutOfRange(),
+            $baseDelayMs < 0 => throw InvalidConfigurationException::backoffBaseDelayNegative(),
+            !is_finite($multiplier) || $multiplier < 1.0 => throw InvalidConfigurationException::backoffMultiplierBelowOne(),
+            $maxDelayMs < $baseDelayMs => throw InvalidConfigurationException::backoffMaximumBelowBase(),
+            !is_finite($jitter) || $jitter < 0.0 || $jitter > 1.0 => throw InvalidConfigurationException::backoffJitterOutOfRange(),
             default => null,
         };
     }
@@ -57,10 +65,17 @@ final readonly class Backoff
     /** Milliseconds to wait after $failedAttempts failed attempts (1 after the first). */
     public function delayMilliseconds(int $failedAttempts): int
     {
-        $exponent = (float) max(0, $failedAttempts - 1);
-        $delay = (int) min((float) $this->maxDelayMs, (float) $this->baseDelayMs * $this->multiplier ** $exponent);
-        $spread = (int) floor((float) $delay * $this->jitter);
+        $delay = $this->baseDelayMs === 0 || $failedAttempts <= 1 || $this->multiplier === 1.0
+            ? $this->baseDelayMs
+            : self::clampToCap((float) $this->baseDelayMs * $this->multiplier ** (float) ($failedAttempts - 1), $this->maxDelayMs);
+        $spread = self::clampToCap(floor((float) $delay * $this->jitter), $delay);
 
         return $spread === 0 ? $delay : $delay - random_int(0, $spread);
+    }
+
+    /** Saturate before integer conversion, including an overflowing float and PHP_INT_MAX. */
+    private static function clampToCap(float $value, int $cap): int
+    {
+        return $value >= (float) $cap ? $cap : (int) $value;
     }
 }

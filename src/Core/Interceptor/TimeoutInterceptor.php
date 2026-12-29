@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Core\Interceptor;
 
+use KaririCode\ServiceClient\Exception\InvalidConfigurationException;
 use KaririCode\ServiceClient\Contract\Interceptor;
+use KaririCode\ServiceClient\Contract\StreamInterceptor;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
@@ -19,7 +21,7 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * connection (HttpTransport, SseTransport), which bounds each wait for
  * data rather than the whole call.
  *
- * Preconditions: the default is greater than zero.
+ * Preconditions: the default is finite and greater than zero.
  *
  * Thread-safety: immutable.
  *
@@ -27,7 +29,16 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $pipeline = new InterceptorPipeline()->addInterceptor(new TimeoutInterceptor(5.0));
+ * ```php
+ * use KaririCode\ServiceClient\Core\Interceptor\TimeoutInterceptor;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $policy = new TimeoutInterceptor(3.0);
+ * $transport = RecordingTransport::answering(200);
+ * $policy->intercept(ServiceRequest::http('catalog', 'GET', '/items'), $transport->send(...));
+ * assert($transport->last()->timeoutSeconds === 3.0);
+ * ```
  *
  * References: ADR-001; Nygard, Release It! (2nd ed.), ch. 5 "Timeouts".
  *
@@ -35,13 +46,13 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * @api
  */
-final readonly class TimeoutInterceptor implements Interceptor
+final readonly class TimeoutInterceptor implements Interceptor, StreamInterceptor
 {
-    /** @throws ConfigurationException When the default is not greater than zero */
+    /** @throws ConfigurationException When the default is not finite and positive */
     public function __construct(private float $defaultTimeoutSeconds = 30.0)
     {
-        if ($defaultTimeoutSeconds <= 0.0) {
-            throw ConfigurationException::defaultTimeoutNotPositive('TimeoutInterceptor');
+        if (!($defaultTimeoutSeconds > 0.0 && $defaultTimeoutSeconds < INF)) {
+            throw InvalidConfigurationException::defaultTimeoutNotPositive('TimeoutInterceptor');
         }
     }
 
@@ -49,5 +60,11 @@ final readonly class TimeoutInterceptor implements Interceptor
     public function intercept(ServiceRequest $request, callable $next): ServiceResponse
     {
         return $next($request->timeoutSeconds === null ? $request->withTimeout($this->defaultTimeoutSeconds) : $request);
+    }
+
+    #[\Override]
+    public function interceptStream(ServiceRequest $request, callable $next): \Generator
+    {
+        yield from $next($request->timeoutSeconds === null ? $request->withTimeout($this->defaultTimeoutSeconds) : $request);
     }
 }

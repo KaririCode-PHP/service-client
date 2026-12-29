@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Core;
 
+use KaririCode\ServiceClient\Exception\ConnectionFailedException;
 use KaririCode\ServiceClient\Contract\Channel;
 use KaririCode\ServiceClient\Contract\ServiceResolver;
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ServiceClientException;
-use KaririCode\ServiceClient\Exception\TransportException;
 use KaririCode\ServiceClient\ValueObject\CallResult;
 use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
@@ -27,8 +27,8 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * endpoint, not the request, decides how a service is reached).
  *
  *   call()    unary request and response (HTTP, GraphQL, gRPC)
- *   stream()  server streaming (SSE, gRPC server streams)
- *   connect() a bidirectional channel (WebSocket, gRPC bidi); the unary
+ *   stream()  server streaming (SSE)
+ *   connect() a bidirectional channel (WebSocket); the unary
  *             interceptors see the opening as a 101 response, so auth,
  *             tracing and logging wrap it
  *
@@ -40,8 +40,24 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $client = ServiceClientFactory::create()->withResolver($resolver)->withTransports($transports)->build();
- *     $result = $client->call(ServiceRequest::http('payments', 'GET', '/charges/ch_1'));
+ * ```php
+ * use KaririCode\ServiceClient\Core\ServiceClient;
+ * use KaririCode\ServiceClient\Core\MapServiceResolver;
+ * use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
+ * use KaririCode\ServiceClient\Enum\Protocol;
+ * use KaririCode\ServiceClient\Core\TransportRegistry;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\Core\InterceptorPipeline;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $resolver = new MapServiceResolver();
+ * $resolver->register('catalog', new ServiceEndpoint('catalog.example', 443, Protocol::Http));
+ * $registry = new TransportRegistry();
+ * $registry->registerTransport(RecordingTransport::answering(200, 'available'));
+ * $client = new ServiceClient($resolver, $registry, new InterceptorPipeline());
+ * $result = $client->call(ServiceRequest::http('catalog', 'GET', '/items'));
+ * assert($result->response->body === 'available' && $result->attemptCount === 1);
+ * ```
  *
  * References: ADR-001, ADR-004; Richardson, Microservices Patterns, ch. 3.
  * ARFA 1.3 P4: protocol-agnostic core.
@@ -52,13 +68,21 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  */
 final readonly class ServiceClient
 {
+    /** @var array<string, InterceptorPipeline> the global interceptors, then those of the service, per service name */
+    private array $pipelines;
+
     /** @param array<string, ServiceConfiguration> $configurations per service name */
     public function __construct(
         private ServiceResolver $resolver,
         private TransportRegistry $transports,
         private InterceptorPipeline $globalPipeline,
         private array $configurations = [],
-    ) {}
+    ) {
+        $this->pipelines = array_map(
+            static fn(ServiceConfiguration $configuration): InterceptorPipeline => self::pipeline(global: $globalPipeline, configuration: $configuration),
+            $configurations,
+        );
+    }
 
     /** @throws ServiceClientException When the call cannot complete */
     public function call(ServiceRequest $request): CallResult
@@ -107,7 +131,7 @@ final readonly class ServiceClient
             return new ServiceResponse(statusCode: 101, body: null, metadata: ['channel_open' => true]);
         });
 
-        return $channel ?? throw TransportException::channelNotOpened($request->service);
+        return $channel ?? throw ConnectionFailedException::channelNotOpened($request->service);
     }
 
     /**
@@ -121,30 +145,42 @@ final readonly class ServiceClient
     {
         $configuration = $this->configurations[$request->service] ?? null;
         $endpoint = $configuration === null ? $this->resolver->resolve($request->service) : $configuration->endpoint;
-        $enriched = $this->enrich(request: $request, endpoint: $endpoint, configuration: $configuration);
-        $pipeline = $this->globalPipeline;
+        $enriched = self::enrich(request: $request, endpoint: $endpoint, defaultTimeoutSeconds: $configuration?->defaultTimeoutSeconds);
 
-        foreach ($configuration->interceptors ?? [] as $interceptor) {
+        return [$enriched, $this->pipelines[$request->service] ?? $this->globalPipeline, $endpoint->protocol];
+    }
+
+    private static function pipeline(InterceptorPipeline $global, ServiceConfiguration $configuration): InterceptorPipeline
+    {
+        $pipeline = $global;
+
+        foreach ($configuration->interceptors as $interceptor) {
             $pipeline = $pipeline->addInterceptor($interceptor);
         }
 
-        foreach ($configuration->streamInterceptors ?? [] as $interceptor) {
+        foreach ($configuration->streamInterceptors as $interceptor) {
             $pipeline = $pipeline->addStreamInterceptor($interceptor);
         }
 
-        return [$enriched, $pipeline, $endpoint->protocol];
+        return $pipeline;
     }
 
-    private function enrich(ServiceRequest $request, ServiceEndpoint $endpoint, ?ServiceConfiguration $configuration): ServiceRequest
+    private static function enrich(ServiceRequest $request, ServiceEndpoint $endpoint, ?float $defaultTimeoutSeconds): ServiceRequest
     {
-        $enriched = $request->withMetadata([
-            '_endpoint' => $endpoint->baseUri(),
-            '_host' => $endpoint->host,
-            '_port' => $endpoint->port,
-            '_tls' => $endpoint->tls,
-        ]);
-        $default = $configuration?->defaultTimeoutSeconds;
-
-        return $enriched->timeoutSeconds === null && $default !== null ? $enriched->withTimeout($default) : $enriched;
+        return new ServiceRequest(
+            service: $request->service,
+            method: $request->method,
+            protocol: $request->protocol,
+            payload: $request->payload,
+            headers: $request->headers,
+            metadata: [
+                ...$request->metadata,
+                '_endpoint' => $endpoint->baseUri(),
+                '_host' => $endpoint->host,
+                '_port' => $endpoint->port,
+                '_tls' => $endpoint->tls,
+            ],
+            timeoutSeconds: $request->timeoutSeconds ?? $defaultTimeoutSeconds,
+        );
     }
 }

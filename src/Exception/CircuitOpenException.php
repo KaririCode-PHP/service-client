@@ -27,11 +27,13 @@ use KaririCode\Exception\RuntimeException as RuntimeBase;
  *
  * Example:
  *
- *     try {
- *         $result = $client->call($request);
- *     } catch (CircuitOpenException $e) {
- *         $wait = $e->retryAfterSeconds ?? 1;
- *     }
+ * ```php
+ * use KaririCode\ServiceClient\Exception\CircuitOpenException;
+ *
+ * $failure = CircuitOpenException::circuitOpen('payments', 5);
+ * assert($failure->getCode() === 6440);
+ * assert($failure->retryAfterSeconds === 5);
+ * ```
  *
  * References: ADR-006, ADR-007; Spec V4.3.3 §8.4 (Runtime family); RFC
  * 9110 §10.2.3 (Retry-After).

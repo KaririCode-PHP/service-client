@@ -25,9 +25,16 @@ namespace KaririCode\ServiceClient\Contract;
  *
  * Example:
  *
- *     $client = ServiceClientFactory::create()
- *         ->configureService('ledger', new ServiceConfiguration($ledger, [AuthInterceptor::fromTokenSource($tokens, 'ledger')]))
- *         ->build();
+ * ```php
+ * use KaririCode\ServiceClient\Contract\TokenSource;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\FakeTokenSource;
+ *
+ * $source = new FakeTokenSource();
+ * assert($source instanceof TokenSource);
+ * assert($source->token('catalog') === 'token-1');
+ * assert($source->refresh('catalog') === 'token-2');
+ * assert($source->audiences === ['catalog', 'catalog']);
+ * ```
  *
  * References: ADR-007; RFC 6749 §4.4 (client credentials); RFC 6750 §3
  * (the WWW-Authenticate response to an invalid token).

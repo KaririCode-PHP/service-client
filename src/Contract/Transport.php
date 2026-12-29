@@ -29,8 +29,16 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $registry->registerTransport(new HttpTransport());
- *     $response = $registry->transport(Protocol::Http)->send($request);
+ * ```php
+ * use KaririCode\ServiceClient\Contract\Transport;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\Enum\Protocol;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $transport = RecordingTransport::answering(200, 'available');
+ * assert($transport instanceof Transport && $transport->supports(Protocol::Http));
+ * assert($transport->send(ServiceRequest::http('catalog', 'GET', '/items'))->body === 'available');
+ * ```
  *
  * References: ADR-001, ADR-002, ADR-008. ARFA 1.3 P4: protocol-agnostic
  * core, protocol-specific edges.

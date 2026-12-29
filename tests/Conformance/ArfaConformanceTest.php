@@ -43,12 +43,9 @@ final class ArfaConformanceTest extends TestCase
      * Exceptions that carry a second family until the next major release
      * moves them to its base (ADR-011; KaririCode Specification ADR-002).
      */
-    private const array TRANSITIONAL_FAMILIES = [
-        'Exception/ResponseException.php' => [Protocol::class, Runtime::class],
-    ];
 
     /** The concrete exceptions of the package, each built by named constructors only. */
-    private const array EXCEPTIONS = ['CircuitOpenException', 'ConfigurationException', 'RequestException', 'ResponseException', 'TransportException', 'UpstreamErrorException'];
+    private const array EXCEPTIONS = ['ChannelClosedException', 'CircuitOpenException', 'ConnectionFailedException', 'InvalidConfigurationException', 'InvalidEndpointException', 'InvalidHeaderException', 'InvalidMethodException', 'InvalidPathException', 'PayloadNotEncodableException', 'ResponseException', 'ResponseTooLargeException', 'ServiceNotFoundException', 'StreamRejectedException', 'TimeoutException', 'TransportErrorException', 'TransportNotFoundException', 'UpstreamErrorException'];
 
     private const int MARKER_WIDTH = 72;
 
@@ -400,7 +397,7 @@ final class ArfaConformanceTest extends TestCase
 
             ++$checked;
             $families = array_values(array_filter(self::FAMILIES, static fn(string $family): bool => $type->implementsInterface($family)));
-            self::assertSame(self::TRANSITIONAL_FAMILIES[$relative] ?? [$families[0] ?? 'none'], $families, $relative);
+            self::assertCount(1, $families, $relative);
             self::assertTrue($type->implementsInterface(ServiceClientException::class), $relative);
             $parent = $type->getParentClass();
             self::assertNotFalse($parent, $relative);
@@ -418,13 +415,13 @@ final class ArfaConformanceTest extends TestCase
         $composer = self::composer();
 
         self::assertSame(
-            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.8.1', 'error-code-range' => 'SC 6400–6499'],
+            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.11.0', 'error-code-range' => 'SC 6400–6499'],
             self::at($composer, 'extra', 'kariricode'),
             'Spec V4.3.3 E-044 and gate G4',
         );
 
         self::assertSame('^2.11', self::at($composer, 'require', 'kariricode/contract'));
-        self::assertSame('^2.1', self::at($composer, 'require', 'kariricode/exception'));
+        self::assertSame('^3.0', self::at($composer, 'require', 'kariricode/exception'));
 
         // Spec V4.3.3 §31: PHP, kariricode/contract, kariricode/exception and PSR interfaces only.
         $runtime = array_keys((array) self::at($composer, 'require'));
@@ -472,13 +469,50 @@ final class ArfaConformanceTest extends TestCase
         self::assertGreaterThan(0, $actions);
     }
 
+    #[Test]
+    public function devKitBootstrapDeclaresPinnedProvenanceControls(): void
+    {
+        $workflow = self::document('.github/workflows/ci.yml');
+        self::assertMatchesRegularExpression('/^  KCODE_VERSION: [0-9]+\.[0-9]+\.[0-9]+$/m', $workflow);
+        self::assertMatchesRegularExpression('/^  GH_CLI_VERSION: [0-9]+\.[0-9]+\.[0-9]+$/m', $workflow);
+        foreach (['KCODE_SHA256', 'KCODE_BUNDLE_SHA256', 'GH_CLI_SHA256'] as $pin) {
+            self::assertMatchesRegularExpression('/^  ' . $pin . ': [a-f0-9]{64}$/m', $workflow);
+        }
+
+        foreach (['KCODE_TAG_OBJECT', 'KCODE_SOURCE_COMMIT'] as $pin) {
+            self::assertMatchesRegularExpression('/^  ' . $pin . ': [a-f0-9]{40}$/m', $workflow);
+        }
+
+        self::assertSame(2, substr_count($workflow, 'run: bash tools/ci/install-admitted-devkit.sh'));
+        $installer = self::document('tools/ci/install-admitted-devkit.sh');
+        foreach ([
+            'set -euo pipefail',
+            '.verification.verified == true',
+            '.verification.reason == "valid"',
+            'sha256sum -c kcode.phar.sha256',
+            'sha256sum -c -',
+            '"$verifier" attestation verify kcode.phar',
+            'https://github.com/cli/cli/releases/download/',
+            'sha256sum -c -',
+            '"$verifier" --version',
+            '--bundle kcode.phar.sigstore.json',
+            '--signer-workflow',
+            '--source-ref refs/heads/main',
+            '--source-digest "$KCODE_SOURCE_COMMIT"',
+            '--deny-self-hosted-runners --format json',
+            'verified-attestation.json',
+        ] as $control) {
+            self::assertStringContainsString($control, $installer);
+        }
+    }
+
     // ── Documentation ────────────────────────────────────────────────────
 
     #[Test]
     public function documentationFollowsTheCanonicalLayout(): void
     {
         $adrs = self::glob('/docs/adr/ADR-*.md');
-        self::assertCount(13, $adrs);
+        self::assertCount(14, $adrs);
         self::assertContains(self::ROOT . '/docs/adr/ADR-013-bounded-post-event-stream.md', $adrs);
         self::assertStringContainsString('Accepted by the maintainer on 2026-12-26', self::document('docs/adr/ADR-013-bounded-post-event-stream.md'));
 

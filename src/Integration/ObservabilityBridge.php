@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\ServiceClient\Integration;
 
 use KaririCode\ServiceClient\Contract\Interceptor;
+use KaririCode\ServiceClient\Exception\ScCode;
+use KaririCode\ServiceClient\Exception\ServiceClientException;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
 
@@ -16,7 +18,7 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  * Reports each call to the application's tracer and metrics through two
  * callbacks, since kariricode/contract defines no tracer or metrics
  * interface: a span named `service_client.<service>.<method>` with the
- * service, method, protocol, status (or error) and duration, and the
+ * service, method, protocol, status (or a stable error token) and duration, and the
  * metrics `service_client_duration_ms` (labelled by service and status)
  * or `service_client_errors_total` (labelled by service).
  *
@@ -28,10 +30,19 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $observability = new ObservabilityBridge(
- *         spanFactory: static fn(string $name, array $attributes) => $tracer->record($name, $attributes),
- *         metricRecorder: static fn(string $name, float $value, array $labels) => $metrics->observe($name, $value, $labels),
- *     );
+ * ```php
+ * use KaririCode\ServiceClient\Integration\ObservabilityBridge;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $spans = [];
+ * $policy = new ObservabilityBridge(spanFactory: static function (string $name, array $attributes) use (&$spans): void {
+ *     $spans[$name] = $attributes;
+ * });
+ * $transport = RecordingTransport::answering(200, 'available');
+ * $policy->intercept(ServiceRequest::http('catalog', 'GET', '/items'), $transport->send(...));
+ * assert($spans['service_client.catalog.GET']['status'] === 200);
+ * ```
  *
  * References: ADR-003, ADR-007; OpenTelemetry semantic conventions for
  * RPC spans.
@@ -60,7 +71,7 @@ final readonly class ObservabilityBridge implements Interceptor
         try {
             $response = $next($request);
         } catch (\Throwable $exception) {
-            $this->span($name, ['service' => $request->service, 'error' => $exception->getMessage(), 'duration_ms' => $this->elapsed($start)]);
+            $this->span($name, ['service' => $request->service, 'error' => $this->failureCode($exception), 'duration_ms' => $this->elapsed($start)]);
             $this->metric(name: 'service_client_errors_total', value: 1.0, labels: ['service' => $request->service]);
 
             throw $exception;
@@ -93,6 +104,15 @@ final readonly class ObservabilityBridge implements Interceptor
         if ($this->metricRecorder !== null) {
             ($this->metricRecorder)($name, $value, $labels);
         }
+    }
+
+    private function failureCode(\Throwable $failure): string
+    {
+        $code = $failure->getCode();
+
+        return $failure instanceof ServiceClientException && is_int($code) && ScCode::tryFrom($code) !== null
+            ? ScCode::prefix() . '_' . $code
+            : 'external_failure';
     }
 
     private function elapsed(int $start): float

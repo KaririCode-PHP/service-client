@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\ValueObject;
 
+use KaririCode\ServiceClient\Exception\InvalidHeaderException;
+use KaririCode\ServiceClient\Exception\InvalidConfigurationException;
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
 use KaririCode\ServiceClient\Exception\RequestException;
@@ -22,7 +24,7 @@ use KaririCode\ServiceClient\Exception\RequestException;
  * Header names must be tokens and values free of control characters
  * other than tab (RFC 9110 §5.1, §5.5), so a value taken from user input
  * cannot inject a header line (CWE-113); a timeout, when given, is
- * greater than zero.
+ * finite and greater than zero.
  *
  * Preconditions: none beyond the constructor's checks.
  *
@@ -32,9 +34,15 @@ use KaririCode\ServiceClient\Exception\RequestException;
  *
  * Example:
  *
- *     $request = ServiceRequest::http('payments', 'POST', '/charges', ['amount' => 1999])
- *         ->withHeaders(['Idempotency-Key' => $key])
- *         ->withTimeout(2.5);
+ * ```php
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $original = ServiceRequest::http('catalog', 'GET', '/items');
+ * $updated = $original->withHeaders(['Accept' => 'application/json'])->withTimeout(2.0);
+ * assert($original->header('Accept') === null);
+ * assert($updated->header('accept') === 'application/json');
+ * assert($updated->timeoutSeconds === 2.0);
+ * ```
  *
  * References: ADR-004, ADR-008; RFC 9110 §5.1, §5.5; CWE-113. ARFA 1.3 P2:
  * immutable values.
@@ -56,7 +64,7 @@ final readonly class ServiceRequest
      * @param array<string, mixed>  $metadata
      *
      * @throws RequestException       When a header name is not a token or a value holds control characters
-     * @throws ConfigurationException When the timeout is zero or negative
+     * @throws ConfigurationException When the timeout is not finite and positive
      */
     public function __construct(
         public string $service,
@@ -69,16 +77,16 @@ final readonly class ServiceRequest
     ) {
         foreach ($headers as $name => $value) {
             if (preg_match(self::HEADER_NAME, strval($name)) !== 1) {
-                throw RequestException::headerNameNotAToken();
+                throw InvalidHeaderException::headerNameNotAToken();
             }
 
             if (preg_match(self::HEADER_VALUE, $value) !== 1) {
-                throw RequestException::headerValueHasControlCharacters(strval($name));
+                throw InvalidHeaderException::headerValueHasControlCharacters(strval($name));
             }
         }
 
-        if ($timeoutSeconds !== null && $timeoutSeconds <= 0.0) {
-            throw ConfigurationException::requestTimeoutNotPositive();
+        if ($timeoutSeconds !== null && (!($timeoutSeconds > 0.0 && $timeoutSeconds < INF))) {
+            throw InvalidConfigurationException::requestTimeoutNotPositive();
         }
     }
 
@@ -106,6 +114,12 @@ final readonly class ServiceRequest
         return new self(service: $service, method: 'GET', protocol: Protocol::Sse, metadata: ['path' => $path]);
     }
 
+    /** Opens a bounded server event-stream by POST; requires a POST-enabled transport. */
+    public static function ssePost(string $service, string $path, mixed $payload): self
+    {
+        return new self(service: $service, method: 'POST', protocol: Protocol::Sse, payload: $payload, metadata: ['path' => $path]);
+    }
+
     /** The opening handshake of a WebSocket is a GET (RFC 6455 §4.1). */
     public static function websocket(string $service, string $path): self
     {
@@ -125,7 +139,8 @@ final readonly class ServiceRequest
         $merged = $this->headers;
 
         foreach ($headers as $name => $value) {
-            foreach (array_keys($merged) as $existing) {
+            // Visit the header map directly; no temporary key list is required.
+            foreach ($merged as $existing => $_) {
                 if (strcasecmp(strval($existing), strval($name)) === 0) {
                     unset($merged[$existing]);
                 }

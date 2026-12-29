@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\ServiceClient\Tests\Unit\Core\Interceptor;
 
+use KaririCode\ServiceClient\Exception\ConnectionFailedException;
+use KaririCode\ServiceClient\Exception\InvalidPathException;
 use KaririCode\ServiceClient\Enum\Protocol;
 use KaririCode\ServiceClient\Exception\CircuitOpenException;
 use KaririCode\ServiceClient\Exception\ConfigurationException;
@@ -15,6 +17,7 @@ use KaririCode\ServiceClient\Tests\Unit\Double\FakeClock;
 use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
 use KaririCode\ServiceClient\ValueObject\ServiceRequest;
 use KaririCode\ServiceClient\ValueObject\ServiceResponse;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -29,6 +32,7 @@ final class CircuitBreakerInterceptorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function opensAfterTheThresholdOfServerErrors(): void
     {
         $breaker = $this->breaker(threshold: 3);
@@ -53,7 +57,7 @@ final class CircuitBreakerInterceptorTest extends TestCase
     public function transportAndResponseFailuresCount(): void
     {
         $breaker = $this->breaker(threshold: 2);
-        $failing = new RecordingTransport(TransportException::connectionFailed('payments', 'refused'), ResponseException::notDecodable('Syntax error'));
+        $failing = new RecordingTransport(ConnectionFailedException::streamNotOpened('payments', new \RuntimeException('refused')), ResponseException::bodyNotJson(new \RuntimeException('Syntax error')));
 
         foreach ([TransportException::class, ResponseException::class] as $expected) {
             try {
@@ -88,7 +92,7 @@ final class CircuitBreakerInterceptorTest extends TestCase
     public function theCallersOwnMistakesDoNotCount(): void
     {
         $breaker = $this->breaker(threshold: 1);
-        $invalid = new RecordingTransport(RequestException::invalidPath());
+        $invalid = new RecordingTransport(InvalidPathException::invalidPath());
 
         for ($i = 0; $i < 3; ++$i) {
             try {
@@ -153,6 +157,7 @@ final class CircuitBreakerInterceptorTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aFailedTrialReopensTheCircuit(): void
     {
         $breaker = $this->breaker(threshold: 3, openSeconds: 5.0);
@@ -168,9 +173,10 @@ final class CircuitBreakerInterceptorTest extends TestCase
     }
 
     #[Test]
-    public function rejectsAThresholdBelowOneOrADurationOfZero(): void
+    #[Group('fail-closed')]
+    public function rejectsAThresholdBelowOneOrADurationThatIsNotPositive(): void
     {
-        foreach ([[0, 30.0], [5, 0.0]] as [$threshold, $seconds]) {
+        foreach ([[0, 30.0], [5, 0.0], [1, NAN]] as [$threshold, $seconds]) {
             try {
                 new CircuitBreakerInterceptor(failureThreshold: $threshold, openDurationSeconds: $seconds);
                 self::fail('the settings must be rejected');

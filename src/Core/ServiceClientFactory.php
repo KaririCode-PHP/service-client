@@ -27,12 +27,25 @@ use KaririCode\ServiceClient\Contract\StreamInterceptor;
  *
  * Example:
  *
- *     $client = ServiceClientFactory::create()
- *         ->withResolver($resolver)
- *         ->withTransports($transports)
- *         ->addGlobalInterceptor(new TracingInterceptor())
- *         ->configureService('payments', $paymentsConfiguration)
- *         ->build();
+ * ```php
+ * use KaririCode\ServiceClient\Core\ServiceClientFactory;
+ * use KaririCode\ServiceClient\Core\ServiceConfiguration;
+ * use KaririCode\ServiceClient\ValueObject\ServiceEndpoint;
+ * use KaririCode\ServiceClient\Enum\Protocol;
+ * use KaririCode\ServiceClient\Core\TransportRegistry;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $registry = new TransportRegistry();
+ * $transport = RecordingTransport::answering(200, 'available');
+ * $registry->registerTransport($transport);
+ * $client = ServiceClientFactory::create()->withTransports($registry)
+ *     ->configureService('catalog', new ServiceConfiguration(
+ *         new ServiceEndpoint('catalog.example', 443, Protocol::Http), defaultTimeoutSeconds: 3.0,
+ *     ))->build();
+ * assert($client->call(ServiceRequest::http('catalog', 'GET', '/items'))->response->body === 'available');
+ * assert($transport->last()->timeoutSeconds === 3.0);
+ * ```
  *
  * References: ADR-001; Gamma et al., Design Patterns, "Builder".
  *

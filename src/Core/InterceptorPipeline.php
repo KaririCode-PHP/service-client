@@ -28,10 +28,17 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  *
  * Example:
  *
- *     $pipeline = new InterceptorPipeline()
- *         ->addInterceptor(new TracingInterceptor())
- *         ->addInterceptor(new RetryInterceptor());
- *     $response = $pipeline->execute($request, $transport->send(...));
+ * ```php
+ * use KaririCode\ServiceClient\Core\InterceptorPipeline;
+ * use KaririCode\ServiceClient\Core\Interceptor\TimeoutInterceptor;
+ * use KaririCode\ServiceClient\Tests\Unit\Double\RecordingTransport;
+ * use KaririCode\ServiceClient\ValueObject\ServiceRequest;
+ *
+ * $pipeline = (new InterceptorPipeline())->addInterceptor(new TimeoutInterceptor(2.0));
+ * $transport = RecordingTransport::answering(200, 'available');
+ * $response = $pipeline->execute(ServiceRequest::http('catalog', 'GET', '/items'), $transport->send(...));
+ * assert($response->body === 'available' && $transport->last()->timeoutSeconds === 2.0);
+ * ```
  *
  * References: ADR-001; gRPC "Interceptors". ARFA 1.3 P3: composition.
  *
