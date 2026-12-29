@@ -451,11 +451,20 @@ Specification §32.3). The six `@internal` types may change in any release.
 Message texts, performance and cache or serialized formats are not part of the
 promise.
 
-6.0 breaks with 5.x in its exceptions: each code has its own class, the group
-names are interfaces to catch, and a malformed response is a Runtime failure.
-It also refuses answers and settings that 5.x accepted, such as a body cut short.
-The [migration record](docs/quality/STRICT-EXCEPTION-6-TARGET.md) lists the
-replacements.
+6.0 breaks with 5.x in these points. The [CHANGELOG](CHANGELOG.md) describes each
+one, and the [migration record](docs/quality/STRICT-EXCEPTION-6-TARGET.md) lists
+the replacements.
+
+- It requires `kariricode/exception` 3.x.
+- Each code has its own exception class, the group names are interfaces to catch,
+  and a malformed response is a Runtime failure.
+- It refuses answers and settings that 5.x accepted, such as a body cut short or an
+  infinite timeout.
+- Of the exceptions a transport throws, `RetryInterceptor` repeats a call only for
+  `ConnectionFailedException` and `TimeoutException`.
+- Logs and spans carry the code of a failure, such as `SC_6411`, not its message.
+- The HTTP, GraphQL and Server-Sent Events transports open the socket themselves, so
+  a tool that replaces PHP's `http` wrapper no longer sees the calls.
 
 ## Development
 
@@ -470,7 +479,7 @@ SHA-256, then:
 composer install     # the runtime dependencies, from composer.lock
 kcode init           # the toolchain pinned in devkit.php, into .kcode/
 composer check       # style, PHPStan, Psalm, complexity, the three suites, mutation
-composer security    # validate, audit of both locks, secret scan
+composer security    # validate, audit of both locks, secret scan, fail-closed tests
 composer perf-cachegrind  # the instructions of a call through the interceptors (ADR-012)
 composer sbom        # CycloneDX 1.5 to sbom.cdx.json
 ```

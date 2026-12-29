@@ -58,22 +58,37 @@ follows [Semantic Versioning](https://semver.org/).
 - `CircuitBreakerInterceptor` and `RateLimitInterceptor` refuse `NAN` as an open
   duration, a capacity or a refill rate with `InvalidConfigurationException`. The
   breaker never rejected a call with it, and the limiter never waited.
+- `ServiceClient` reads its configurations when it is built. `null` in place of a
+  `ServiceConfiguration`, which 5.x took as "not configured", and an interceptor
+  of the wrong type, which 5.x found at the first call of that service, end in a
+  `TypeError` there.
 
 ### Added
 
-- Opt in to stream authentication, tracing, idle timeouts, lifecycle logging,
-  rate admission and manual circuit breaker permits without automatic replay.
+- Interceptors for event streams. `AuthInterceptor`, `TracingInterceptor`,
+  `TimeoutInterceptor`, `LoggingInterceptor` and `RateLimiterBridge` implement
+  `StreamInterceptor` too, and the new `StreamCircuitBreakerBridge` holds one permit
+  of a `ManualCircuitBreaker` for the life of a stream. They run only where you
+  register them for streams, and none of them opens a stream again.
 
-- Implement ADR-013: explicitly enabled POST
-  event-stream opening through the existing HTTP transport, with a host-selected
-  raw-response byte ceiling and shared unary HTTP body encoding. This does not provide
-  a provider-level deadline or independent cancellation guarantee.
+- `ServiceRequest::ssePost()` opens an event stream by POST, for services that stream
+  the answer to a prompt. `SseTransport` sends it only when it was built with
+  `maxPostResponseBytes`, the most bytes such an answer may have
+  ([ADR-013](docs/adr/ADR-013-bounded-post-event-stream.md)). There is no deadline for
+  the whole stream.
 
 ### Changed
 
-- A call through `ServiceClient` takes about 12% fewer instructions than in 5.1.1. The client puts
-  the interceptors of each configured service together once, when it is built, and copies the
-  request once to add its endpoint and its default timeout.
+- A call through `ServiceClient` runs about 12% fewer instructions than in 5.1.1, with OPcache and
+  under the JIT; [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md) has the counts. They cover
+  the client's own work in a call through tracing, timeout, bearer token and retry to a transport that
+  answers at once, and do not say that a call over the network takes less time. The client now puts the
+  interceptors of each configured service together once, when it is built, and copies the request once
+  to add its endpoint and its default timeout. Building a client with many configured services is more
+  work than before.
+
+- An event stream takes more CPU for each event than in 5.1.1, because the package now finds the end of
+  the stream itself. Only a very dense stream is likely to show it.
 
 - The branch alias of `main` is `6.x-dev`.
 
@@ -102,13 +117,17 @@ follows [Semantic Versioning](https://semver.org/).
 - An event stream in chunks, or with a `Content-Length`, that stops before its end
   gives the events that arrived and then a `TransportErrorException`. 5.x ended it
   like a complete stream. The framings refused for a body are refused here too.
+- Over TLS, a body or an event stream that states no length is refused with 6420 when
+  the connection breaks with an error. 5.x ended it like a complete one.
 - Bytes after the stated `Content-Length` or the last chunk are not read. 5.x
-  returned what followed a `Content-Length` as part of the body or stream.
+  returned what followed a `Content-Length` as part of the body or stream. The
+  answer to a `HEAD` request, and one with status 101, 204 or 304, has an empty body,
+  whatever follows its headers.
 - An event stream in chunks gives each event when it arrives. PHP's chunk filter
   could hold an event back until more data came or the read timed out.
 - An event stream without a timeout of its own that gets no answer within PHP's
-  `default_socket_timeout` ends with `TimeoutException`, not
-  `ConnectionFailedException`.
+  `default_socket_timeout` ends with `TimeoutException` (6411). 5.x reported a failed
+  connection (6410).
 - More than one interim answer (1xx) before the final one is passed over. 5.x
   returned the second one as the response.
 - An answer without an HTTP status is a `TransportErrorException`, not a response
@@ -116,31 +135,18 @@ follows [Semantic Versioning](https://semver.org/).
 - An event stream opened by GET that stalls inside a line ends with
   `TimeoutException`. The part of the line that had arrived was delivered as a
   complete event.
-- `HttpTransport` returns as soon as the body is complete. It no longer waits for
-  a server that keeps the connection open.
+- `HttpTransport` returns as soon as the body is complete, and an event stream in
+  chunks or with a `Content-Length` ends there. Neither waits any longer for a server
+  that keeps the connection open.
 - `RetryInterceptor` ignores a `Retry-After` header that contains a NUL byte and
   waits the backoff. Such a header made PHP throw a `ValueError`, and the 429 or
   503 was lost.
-- Accumulate response header lines by append rather than rebuilding the
-  accumulated list for every header (Specification §13.3, KC-PERF-007).
-  Repeated headers keep their order.
-- Keep SSE event parsing within the Specification 4.10.1 cognitive complexity budget, preserving last-event-ID validation and lazy delivery.
-- Reject repeated event-stream Content-Type headers before combining header values,
-  including malformed quoted parameters spanning two occurrences. Reject non-finite
-  idle timeouts in request, service, interceptor and transport settings.
-- Avoid allocating a temporary key list for each immutable request header update.
-  Preserve case-insensitive replacement and all unaffected insertion order.
-- Identify the fault-injection controls in the `fail-closed` test group (§24.2).
-- Refuse look-alike or ambiguous event-stream response media types. Refuse an
-  unsupported streaming method instead of silently turning it into GET.
-- Reject a unary response byte ceiling that leaves no representable room
-  for its overflow detection byte.
-- Bound individual POST reads to small fragments so a large configured ceiling
-  cannot cause an allocation of the entire ceiling before a response arrives.
-- Reject a retry backoff setting that is not finite, and keep an extreme
-  exponential delay at the exact integer cap.
-- Append multiline event data without copying the accumulated prefix for each
-  new data line; preserve event framing and data order.
+- `HttpTransport` refuses `PHP_INT_MAX` as `maxResponseBytes` when it is built. 5.x
+  took it, and the first answer ended in a `TypeError`.
+- `Backoff` keeps a delay beyond the integer range at `maxDelayMs`. 5.x could return a
+  negative one when `maxDelayMs` was close to `PHP_INT_MAX`.
+- Response headers, the data lines of an event and the headers added to a request are
+  handled without temporary copies. Order and content stay the same.
 
 ### Documentation
 

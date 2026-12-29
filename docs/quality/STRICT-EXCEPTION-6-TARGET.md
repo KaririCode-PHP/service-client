@@ -3,7 +3,7 @@
 To upgrade from 5.x, read *Contract impact* and *Consumer migration* below, and
 the breaking changes in the [CHANGELOG](../../CHANGELOG.md). The other sections
 record how the change was verified before the release; where they say
-"candidate", they describe the state on the day they were written.
+"candidate" or "successor", they describe the state on the day they were written.
 
 The maintainer approved the change on 2026-12-27. It starts from the unchanged POST/stream-policy PR #16
 candidate `1ac6b0d427e36bacb2b6273d65ed61983139def2`. The 5.2.0 draft
@@ -34,6 +34,10 @@ by a toolchain pin alone.
 
 ## Consumer migration
 
+6.0.0 requires `kariricode/exception` ^3.0. The tables below name the changes of this
+package; what changes in `kariricode/exception` itself is in its
+[upgrade guide](https://github.com/KaririCode-PHP/exception/blob/main/UPGRADE.md#upgrading-from-2x-to-30).
+
 | Previously called | Replacement |
 | --- | --- |
 | `ConfigurationException::serviceNotFound` | `ServiceNotFoundException::serviceNotFound` |
@@ -54,12 +58,14 @@ by a toolchain pin alone.
 | `RequestException::invalidHeader` | `InvalidHeaderException::headerNameNotAToken` or `headerValueHasControlCharacters` |
 | `RequestException::invalidMethod` | `InvalidMethodException::methodNotAToken` |
 | `ResponseException::notDecodable` | `ResponseException::bodyNotJson(previous: ...)` |
+| `TransportException::connectionFailed` | `ConnectionFailedException::streamNotOpened($service, previous: ...)` |
+| `TransportException::transportError` | the factory of `TransportErrorException` that names the rule, such as `bodyNotRead`; for a rule of your own transport, an exception of your own, which `CircuitBreakerInterceptor` also counts as a failure |
+| `ConfigurationException::invalidConfiguration`, `ConfigurationException::invalidEndpoint` | the factory of `InvalidConfigurationException` or `InvalidEndpointException` that names the setting |
 | `new ConfigurationException(...)`, `new TransportException(...)`, `new RequestException(...)`, `new ResponseException(...)` | the named factory of the concrete class that carries the same code |
 | `$service`, `$protocol`, `$pattern`, `$component`, `$header`, `$seconds`, `$status` or `$limit` read after catching a group | catch the concrete class that declares the property |
 
-Use the specific named rule in place of removed generic configuration, endpoint,
-connection or transport factories. PHP/dependency details belong in the original
-previous exception, not in a caller-authored public message.
+A reason that PHP or another library gives belongs in the previous exception, not
+in the message.
 
 6.0.0 also refuses what 5.x accepted without doing what it said:
 
@@ -69,7 +75,7 @@ previous exception, not in a caller-authored public message.
 | A body with two different lengths, a malformed length or a malformed chunk was returned | `TransportErrorException` (6420) |
 | A body whose `Transfer-Encoding` repeated `chunked`, or combined it with a parameter or another coding, was returned | `TransportErrorException` (6420), for an event stream too |
 | An answer that stopped or stalled inside its headers could be returned with status 200 and an empty or wrong body | `TransportErrorException` (6420), or `TimeoutException` (6411) when a read took too long |
-| An answer with a malformed header line was a `ConnectionFailedException` (6410), which `RetryInterceptor` may repeat | `TransportErrorException` (6420), which it does not repeat |
+| An answer with a malformed header line was a failed connection (`TransportException` with code 6410), which `RetryInterceptor` may repeat | `TransportErrorException` (6420), which it does not repeat |
 | An event stream cut before its last chunk or its `Content-Length` ended like a complete one | the events that arrived, then `TransportErrorException` (6420) |
 | Bytes after the stated `Content-Length` were part of the body or event stream | they are not read |
 | An answer without an HTTP status was a response with status 0 | `TransportErrorException` (6420) |
@@ -77,6 +83,8 @@ previous exception, not in a caller-authored public message.
 | `SseTransport` sent any other method as GET | `InvalidMethodException` (6471), unless POST is enabled |
 | `INF` or `NAN` as a timeout, or as the multiplier or jitter of `Backoff` | `InvalidConfigurationException` (6490) |
 | `NAN` as a setting of `CircuitBreakerInterceptor` or `RateLimitInterceptor` | `InvalidConfigurationException` (6490) |
+| Over TLS, a body or an event stream without a stated length ended like a complete one when the connection broke with an error | `TransportErrorException` (6420) |
+| `null` in place of a `ServiceConfiguration` meant "not configured" | `TypeError` when the client is built: leave the service out |
 
 `RetryInterceptor` does not repeat a call that failed with 6420.
 
@@ -84,6 +92,8 @@ The HTTP, GraphQL and Server-Sent Events transports no longer go through PHP's
 `http` stream wrapper. Check that `stream_socket_client()` is not in
 `disable_functions`. A tool that replaces the wrapper, such as a test recorder,
 does not see the calls: register a double of `Transport` instead.
+
+## Check of other components before the release
 
 All in-package source, tests and tools are migrated. Consumer integration
 must be checked on their actual current branches before adoption; no inference
@@ -276,12 +286,15 @@ its own exact hosted CI and independent security receipt.
 
 ### Released dependency compatibility
 
+6.0.0 requires `kariricode/exception` ^3.0 and is locked to Exception 3.0.1 and
+Contract 2.17.4. The text below is about an earlier commit, which still permitted 2.x.
+
 The runtime and coverage record above passed the exact hosted PR CI
 [52222297459](https://github.com/KaririCode-PHP/service-client/actions/runs/52222297459)
 at `99a64e910d6740a5994100b5f0356cb5c4f5f3be`. Exception 3.0.0 and
 Contract 2.17.3 are now released. The former `^2.1` constraint would prevent
 applications adopting Exception 3.0.0 from resolving Service Client 6.0.0.
-The successor permits `^2.1 || ^3.0` without removing the previous lane.
+The successor permitted `^2.1 || ^3.0` without removing the previous lane.
 Composer 2.11.4 resolved these exact published versions in an offline
 cached-metadata dry run. The dependency lock refresh changes only the
 content hash, retaining Exception 2.1.10 and Contract 2.16.0.
@@ -294,4 +307,4 @@ real DevKit 1.14.2 test suite on PHP 8.4.29 passed 498 tests and 6,072
 assertions; PHPStan max and Psalm level 1 passed. This is a separate
 source compatibility experiment, not a claim that the original lock
 contains the new versions or that final G6 has passed. The previous
-locked lane and exact hosted checks remain required for the successor.
+locked lane and exact hosted checks were still required for the successor.

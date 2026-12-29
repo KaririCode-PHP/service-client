@@ -103,7 +103,7 @@ No secrets are committed: `kcode secret:scan` and its self-test run in CI.
   Composer home, with no path repository.
 - `composer security` validates the manifest and the lock, audits the
   runtime lock and the toolchain lock (`.kcode/composer.lock`) for
-  advisories, and scans the tree for secrets.
+  advisories, scans the tree for secrets and runs the `fail-closed` tests.
 - `composer sbom` writes a CycloneDX 1.5 document; CI keeps it as a build
   artifact.
 - The toolchain is pinned in `devkit.php`; CI is configured to install kcode only after verifying the pinned signed tag,

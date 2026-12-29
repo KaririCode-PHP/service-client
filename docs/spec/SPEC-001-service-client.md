@@ -1,7 +1,7 @@
 # SPEC-001: KaririCode\ServiceClient
 
 - **Version:** 6.0.0
-- **Declared standards:** KaririCode Specification 4.11.0; ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2
+- **Declared standards:** KaririCode Specification 4.11.0; ARFA 1.3 level 1 (Core); OWASP ASVS 5.0 level 2
 - **Error code block:** SC 6400–6499 (ADR-006)
 
 ## 1. Purpose
@@ -23,7 +23,7 @@ src/
 │   └── Transport/ Http, Graphql, Grpc, Sse, WebSocket; HttpStream, HttpRequestTarget, HttpRequestBody, HttpResponseHead, HttpResponseBody and SseParser (internal)
 ├── Enum/          Protocol (pure)
 ├── Exception/     ScCode, the marker ServiceClientException, three catch groups and 17 final exceptions
-├── Integration/   CircuitBreakerBridge, RateLimiterBridge, ObservabilityBridge
+├── Integration/   CircuitBreakerBridge, StreamCircuitBreakerBridge, RateLimiterBridge, ObservabilityBridge
 └── ValueObject/   ServiceRequest, ServiceResponse, ServiceEndpoint, CallResult, Backoff
 ```
 
@@ -31,12 +31,12 @@ src/
 
 | Contract | Pattern | Implementations |
 |---|---|---|
-| Core\Transport | one request, one response | HttpTransport, GraphqlTransport, GrpcTransport |
+| Transport | one request, one response | HttpTransport, GraphqlTransport, GrpcTransport |
 | StreamingTransport | one request, N responses | SseTransport |
 | BidirectionalTransport | a channel | WebSocketTransport |
 | Channel | send, receive, listen, close | the application's (from the channel factory) |
-| Core\Interceptor | wraps a unary call | the seven interceptors, three bridges |
-| StreamInterceptor | wraps a streaming call | the application's |
+| Interceptor | wraps a unary call | the seven interceptors, three bridges |
+| StreamInterceptor | wraps a streaming call | the Auth, Tracing, Timeout and Logging interceptors, RateLimiterBridge, StreamCircuitBreakerBridge |
 | ServiceResolver | name → endpoint | MapServiceResolver |
 | CredentialProvider | endpoint → headers | the application's |
 | TokenSource | audience → token, refresh | the application's |
@@ -62,12 +62,13 @@ when it has none; the global interceptors run, then the service's.
 
 Execution is left to right: the first interceptor added is the outermost.
 The pipeline is an immutable value; adding an interceptor returns a new
-pipeline. Unary and stream interceptors are separate lists.
+pipeline. Unary and stream interceptors are separate lists. ServiceClient
+puts the pipeline of each configured service together once, when it is built.
 
 ## 6. Values
 
 - `ServiceRequest`: header names are RFC 9110 tokens, values have no
-  control character but tab; a timeout is positive. `withHeaders()`
+  control character but tab; a timeout is positive and finite. `withHeaders()`
   replaces a name in any case; `header()` looks up without case.
 - `ServiceEndpoint`: a host name or IP address, a port in 1–65535, a base
   path that is empty or starts with "/" and has no query, fragment,
@@ -167,7 +168,8 @@ reads the typed properties (`$service`, `$protocol`, `$pattern`,
 - RateLimitInterceptor: a token bucket per instance; waits for a token;
   monotonic clock.
 - CircuitBreakerBridge, RateLimiterBridge: the contract's breaker and
-  limiter (ADR-007).
+  limiter (ADR-007). StreamCircuitBreakerBridge holds one permit of the
+  breaker for the life of a stream.
 
 ## 10. ARFA 1.3 and specification controls
 
@@ -187,11 +189,11 @@ reads the typed properties (`$service`, `$protocol`, `$pattern`,
 | src/Contract | 9 |
 | src/Core | 6 |
 | src/Enum | 1 |
-| src/Exception | 8 |
-| src/Integration | 3 |
+| src/Exception | 22 |
+| src/Integration | 4 |
 | src/Core/Interceptor | 7 |
-| src/Core/Transport | 7 |
+| src/Core/Transport | 11 |
 | src/ValueObject | 5 |
-| tests/Unit | 23, of which 7 are doubles |
-| tests/Integration | 4, with the server router in tests/Fixture |
-| tests/Conformance | 2 |
+| tests/Unit | 30, of which 8 are doubles |
+| tests/Integration | 7, with the servers they start in tests/Fixture |
+| tests/Conformance | 7 |
