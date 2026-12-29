@@ -68,13 +68,21 @@ use KaririCode\ServiceClient\ValueObject\ServiceResponse;
  */
 final readonly class ServiceClient
 {
+    /** @var array<string, InterceptorPipeline> the global interceptors, then those of the service, per service name */
+    private array $pipelines;
+
     /** @param array<string, ServiceConfiguration> $configurations per service name */
     public function __construct(
         private ServiceResolver $resolver,
         private TransportRegistry $transports,
         private InterceptorPipeline $globalPipeline,
         private array $configurations = [],
-    ) {}
+    ) {
+        $this->pipelines = array_map(
+            static fn(ServiceConfiguration $configuration): InterceptorPipeline => self::pipeline(global: $globalPipeline, configuration: $configuration),
+            $configurations,
+        );
+    }
 
     /** @throws ServiceClientException When the call cannot complete */
     public function call(ServiceRequest $request): CallResult
@@ -137,30 +145,42 @@ final readonly class ServiceClient
     {
         $configuration = $this->configurations[$request->service] ?? null;
         $endpoint = $configuration === null ? $this->resolver->resolve($request->service) : $configuration->endpoint;
-        $enriched = $this->enrich(request: $request, endpoint: $endpoint, configuration: $configuration);
-        $pipeline = $this->globalPipeline;
+        $enriched = self::enrich(request: $request, endpoint: $endpoint, defaultTimeoutSeconds: $configuration?->defaultTimeoutSeconds);
 
-        foreach ($configuration->interceptors ?? [] as $interceptor) {
+        return [$enriched, $this->pipelines[$request->service] ?? $this->globalPipeline, $endpoint->protocol];
+    }
+
+    private static function pipeline(InterceptorPipeline $global, ServiceConfiguration $configuration): InterceptorPipeline
+    {
+        $pipeline = $global;
+
+        foreach ($configuration->interceptors as $interceptor) {
             $pipeline = $pipeline->addInterceptor($interceptor);
         }
 
-        foreach ($configuration->streamInterceptors ?? [] as $interceptor) {
+        foreach ($configuration->streamInterceptors as $interceptor) {
             $pipeline = $pipeline->addStreamInterceptor($interceptor);
         }
 
-        return [$enriched, $pipeline, $endpoint->protocol];
+        return $pipeline;
     }
 
-    private function enrich(ServiceRequest $request, ServiceEndpoint $endpoint, ?ServiceConfiguration $configuration): ServiceRequest
+    private static function enrich(ServiceRequest $request, ServiceEndpoint $endpoint, ?float $defaultTimeoutSeconds): ServiceRequest
     {
-        $enriched = $request->withMetadata([
-            '_endpoint' => $endpoint->baseUri(),
-            '_host' => $endpoint->host,
-            '_port' => $endpoint->port,
-            '_tls' => $endpoint->tls,
-        ]);
-        $default = $configuration?->defaultTimeoutSeconds;
-
-        return $enriched->timeoutSeconds === null && $default !== null ? $enriched->withTimeout($default) : $enriched;
+        return new ServiceRequest(
+            service: $request->service,
+            method: $request->method,
+            protocol: $request->protocol,
+            payload: $request->payload,
+            headers: $request->headers,
+            metadata: [
+                ...$request->metadata,
+                '_endpoint' => $endpoint->baseUri(),
+                '_host' => $endpoint->host,
+                '_port' => $endpoint->port,
+                '_tls' => $endpoint->tls,
+            ],
+            timeoutSeconds: $request->timeoutSeconds ?? $defaultTimeoutSeconds,
+        );
     }
 }
