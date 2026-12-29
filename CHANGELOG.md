@@ -6,10 +6,16 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [6.0.0] — 2026-12-27
+## [6.0.0] — 2026-12-28
 
 ### Breaking changes
 
+- **`kariricode/exception` ^3.0 is required.** 2.x is no longer accepted, because its support ends.
+  Exception 3.0 changes no class, family, code or message of the exceptions of this package. Only code that
+  uses `InvalidCodeBlockException`, `InvalidErrorCodeTableException` or `InvalidFailureException` of
+  `kariricode/exception` may have to change: 3.0 replaces the last two by six classes, and every one is
+  built by a named constructor. See its
+  [upgrade guide](https://github.com/KaririCode-PHP/exception/blob/main/UPGRADE.md#upgrading-from-2x-to-30).
 - `ConfigurationException`, `TransportException` and `RequestException` are
   interfaces now. A `catch` of them still works. They cannot be constructed,
   and their factories moved to one final class per code, such as
@@ -69,20 +75,17 @@ follows [Semantic Versioning](https://semver.org/).
   the interceptors of each configured service together once, when it is built, and copies the
   request once to add its endpoint and its default timeout.
 
-- Accept `kariricode/exception` 3.x beside 2.x.
-
 - The branch alias of `main` is `6.x-dev`.
 
-- The `fail-closed` test group also covers calls refused by the circuit breaker
-  and the rate limiter bridge, endpoints that cannot form a URL, and answers cut or
-  stalled at any point, over plain TCP and TLS.
+- The package declares KaririCode Specification 4.11.0 (`extra.kariricode.spec`), and its quality
+  record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md).
 
-- Development only: CI runs KaririCode DevKit 1.14.1 and verifies its signature
-  and build attestation.
-
-- Recalibrate the call instruction baseline solely on the signed v5.1.1
-  reference source for PHP 8.4.29, with its original workload, modes, locks
-  and 1% tolerance ([reference evidence](docs/quality/CALL-LANE-RECALIBRATION.md)).
+- For the development of this package only: CI runs KaririCode DevKit 1.15.0, pinned by version and
+  SHA-256, and verifies its signature and build attestation. The instruction baseline of the call lane
+  was measured again on 5.1.1 with PHP 8.4.29 ([evidence](docs/quality/CALL-LANE-RECALIBRATION.md)).
+  The `fail-closed` test group also covers calls refused by the circuit breaker and the rate limiter
+  bridge, endpoints that cannot form a URL, and answers cut or stalled at any point, over plain TCP
+  and TLS.
 
 ### Fixed
 
@@ -395,6 +398,8 @@ contracts, five transports, seven interceptors, four bridges and a map
 resolver.
 
 [Unreleased]: https://github.com/KaririCode-PHP/service-client/compare/v6.0.0...HEAD
+[4.2.0]: https://github.com/KaririCode-PHP/service-client/compare/v4.1.0...v4.2.0
+[4.1.0]: https://github.com/KaririCode-PHP/service-client/compare/v4.0.1...v4.1.0
 [6.0.0]: https://github.com/KaririCode-PHP/service-client/compare/v5.1.1...v6.0.0
 [5.1.1]: https://github.com/KaririCode-PHP/service-client/releases/tag/v5.1.1
 [5.1.0]: https://github.com/KaririCode-PHP/service-client/releases/tag/v5.1.0

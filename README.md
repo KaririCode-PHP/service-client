@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
-[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
+[![Spec](https://img.shields.io/badge/Spec-4.11.0-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.0)
 
 Outbound service calls over HTTP, GraphQL, gRPC, SSE and WebSocket, through an interceptor pipeline.
 
@@ -138,7 +138,7 @@ Another protocol library implements `Transport`, `StreamingTransport` or
 
 - PHP 8.4 or later, with `stream_socket_client()` enabled for the HTTP, GraphQL and
   Server-Sent Events transports, and ext-openssl for TLS endpoints.
-- `kariricode/contract` (interfaces only) and `kariricode/exception` 2.x or 3.x.
+- `kariricode/contract` (interfaces only) and `kariricode/exception` 3.x.
   Composer installs both.
 - Optional: `kariricode/circuit-breaker` and `kariricode/rate-limiter`, for
   circuits and quotas shared between workers.
@@ -428,13 +428,13 @@ lists what replaces each 5.x constructor.
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record is [STRICT-EXCEPTION-6-TARGET](docs/quality/STRICT-EXCEPTION-6-TARGET.md).
+This revision declares KaririCode Specification 4.11.0, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md).
 
 The records of earlier versions stay in [docs/quality](docs/quality).
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.8.1 |
+| KaririCode Specification | 4.11.0 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 2 |
 | Error codes | SC 6400–6499 |
@@ -490,6 +490,7 @@ from the checkout to verify all examples without external services.
 - [SPEC-001: KaririCode\ServiceClient](docs/spec/SPEC-001-service-client.md)
 - [Architecture decision records](docs/adr)
 - [Quality and migration record of 6.0.0](docs/quality/STRICT-EXCEPTION-6-TARGET.md)
+- [QD-V4110-COMPLIANCE: kariricode/service-client 6.0.0](docs/quality/QD-V4110-COMPLIANCE.md)
 - [Quality record of the stream features](docs/quality/QD-V4103-CANDIDATE.md)
 - [How the POST stream was verified](docs/quality/POST-STREAM-ADMISSION.md)
 - [QD-V480-COMPLIANCE: kariricode/service-client](docs/quality/QD-V480-COMPLIANCE.md)

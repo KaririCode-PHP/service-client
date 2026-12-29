@@ -47,6 +47,7 @@ ServiceClient ─── ServiceConfiguration or ServiceResolver ─── Servic
 | [ADR-013](adr/ADR-013-bounded-post-event-stream.md) | Bounded explicit POST event streams |
 | [ADR-014](adr/ADR-014-a-body-ends-where-its-headers-say.md) | An answer ends where its headers say |
 | [SPEC-001](spec/SPEC-001-service-client.md) | Component specification |
+| [QD-V4110-COMPLIANCE](quality/QD-V4110-COMPLIANCE.md) | Gate results of 6.0.0 against Specification 4.11.0 |
 | [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results of 5.1.0 against Specification 4.8.1 |
 | [QD-V460-COMPLIANCE](quality/QD-V460-COMPLIANCE.md) | Measured gate results of 5.0.0 against Specification 4.6 |
 | [QD-V4103-CANDIDATE](quality/QD-V4103-CANDIDATE.md) | Measured evidence of the stream features first planned as 5.2.0 |
