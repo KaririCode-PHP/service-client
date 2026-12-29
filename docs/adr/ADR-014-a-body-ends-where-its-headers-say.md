@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted — 6.0.0
+Accepted — 6.0.0; amended by [ADR-015](ADR-015-the-headers-of-an-answer-have-a-limit.md),
+which limits the header section
 
 ## Date
 

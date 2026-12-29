@@ -30,8 +30,8 @@ Interim answers (1xx) could follow each other without an end too.
 ## Consequences
 
 - An endless header section ends as a failure of the call. The largest section
-  that is accepted takes at most 80 ms of CPU time and 10 MB of memory, whether it
-  has one line or 87,000 (PHP 8.4.21, local loopback).
+  that is accepted took at most 0.16 s of CPU time and 8 MB of memory when measured,
+  with one line as well as with 131,000 (PHP 8.4.21, local loopback).
 - An answer with more than 256 KiB of headers, which 6.0.0 returned, fails now.
 - `RetryInterceptor` does not repeat it, as it does not repeat a body over its limit.
 
