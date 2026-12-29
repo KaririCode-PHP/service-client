@@ -12,7 +12,9 @@ follows [Semantic Versioning](https://semver.org/).
   included, for HTTP, GraphQL and event streams
   ([ADR-015](docs/adr/ADR-015-the-headers-of-an-answer-have-a-limit.md)). More is
   refused with `ResponseTooLargeException` (SC_6422). Before, only `memory_limit`
-  stopped them, with a fatal error that ended the worker.
+  stopped them, with a fatal error that ended the worker. An answer that 6.0.0
+  returned with more headers fails now: this is the one exception to the
+  [compatibility promise](README.md#compatibility).
 - A header that a service repeats many times takes less time to read: the values
   are joined in place.
 

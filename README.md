@@ -451,6 +451,10 @@ Specification §32.3). The six `@internal` types may change in any release.
 Message texts, performance and cache or serialized formats are not part of the
 promise.
 
+6.1 makes one exception, for security: an answer with more than 256 KiB of headers,
+which 6.0.0 returned, fails with `ResponseTooLargeException`
+([ADR-015](docs/adr/ADR-015-the-headers-of-an-answer-have-a-limit.md)).
+
 6.0 breaks with 5.x in these points. The [CHANGELOG](CHANGELOG.md) describes each
 one, and the [migration record](docs/quality/STRICT-EXCEPTION-6-TARGET.md) lists
 the replacements.
