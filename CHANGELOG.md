@@ -6,6 +6,25 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [6.1.0] — 2026-12-30
+
+### Security
+
+- **The headers of an answer have a limit of 256 KiB**, interim answers (1xx)
+  included, for HTTP, GraphQL and event streams
+  ([ADR-015](docs/adr/ADR-015-the-headers-of-an-answer-have-a-limit.md)). More is
+  refused with `ResponseTooLargeException` (SC_6422). Before, only `memory_limit`
+  stopped them, with a fatal error that ended the worker. An answer that 6.0.0
+  returned with more headers fails now: this is the one exception to the
+  [compatibility promise](README.md#compatibility).
+- A header that a service repeats many times takes less time to read: the values
+  are joined in place.
+
+### Changed
+
+- The package declares KaririCode Specification 4.11.1. Its erratum concerns
+  `kariricode/contract` only, so no rule changes here.
+
 ## [6.0.0] — 2026-12-28
 
 ### Breaking changes
@@ -403,9 +422,10 @@ The first version: a service client with three call patterns, eight
 contracts, five transports, seven interceptors, four bridges and a map
 resolver.
 
-[Unreleased]: https://github.com/KaririCode-PHP/service-client/compare/v6.0.0...HEAD
+[Unreleased]: https://github.com/KaririCode-PHP/service-client/compare/v6.1.0...HEAD
 [4.2.0]: https://github.com/KaririCode-PHP/service-client/compare/v4.1.0...v4.2.0
 [4.1.0]: https://github.com/KaririCode-PHP/service-client/compare/v4.0.1...v4.1.0
+[6.1.0]: https://github.com/KaririCode-PHP/service-client/compare/v6.0.0...v6.1.0
 [6.0.0]: https://github.com/KaririCode-PHP/service-client/compare/v5.1.1...v6.0.0
 [5.1.1]: https://github.com/KaririCode-PHP/service-client/releases/tag/v5.1.1
 [5.1.0]: https://github.com/KaririCode-PHP/service-client/releases/tag/v5.1.0

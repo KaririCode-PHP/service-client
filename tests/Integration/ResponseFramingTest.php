@@ -184,6 +184,16 @@ final class ResponseFramingTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
+    public function headersOverTheirLimitAreRefused(): void
+    {
+        $this->expectException(ResponseTooLargeException::class);
+        $this->expectExceptionMessage('Headers of the response of service "svc" exceed 262144 bytes.');
+
+        $this->send(parts: ["HTTP/1.1 200 OK\r\n" . str_repeat("X-A: 1\r\n", 40_000) . "Content-Length: 0\r\n\r\n"]);
+    }
+
+    #[Test]
     public function everyFramingReadsABodyOfExactlyTheLimit(): void
     {
         foreach (["HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello", self::CHUNKED . "2\r\nhe\r\n3\r\nllo\r\n0\r\n\r\n", "HTTP/1.1 200 OK\r\n\r\nhello"] as $answer) {

@@ -57,6 +57,7 @@ final class ExceptionTest extends TestCase
         yield 'transport error' => [static fn(): ServiceClientException => TransportErrorException::grpcInvokerMissing('users'), ScCode::TransportError, Runtime::class, '[SC_6420] Transport error calling service "users": no gRPC invoker is configured.'];
         yield 'stream rejected' => [static fn(): ServiceClientException => StreamRejectedException::streamRejected('events', 404), ScCode::StreamRejected, Runtime::class, '[SC_6421] Service "events" answered the stream request with status 404.'];
         yield 'response too large' => [static fn(): ServiceClientException => ResponseTooLargeException::responseTooLarge('files', 1024), ScCode::ResponseTooLarge, Runtime::class, '[SC_6422] Response of service "files" exceeds 1024 bytes.'];
+        yield 'headers too large' => [static fn(): ServiceClientException => ResponseTooLargeException::headersTooLarge('files', 1024), ScCode::ResponseTooLarge, Runtime::class, '[SC_6422] Headers of the response of service "files" exceed 1024 bytes.'];
         yield 'channel closed' => [static fn(): ServiceClientException => ChannelClosedException::channelClosed('chat'), ScCode::ChannelClosed, Runtime::class, '[SC_6460] Channel to service "chat" is closed.'];
         yield 'upstream error' => [static fn(): ServiceClientException => UpstreamErrorException::serverError('payments', new ServiceResponse(statusCode: 503, body: null)), ScCode::UpstreamError, Runtime::class, '[SC_6423] Service "payments" answered with status 503.'];
         yield 'circuit open' => [static fn(): ServiceClientException => CircuitOpenException::circuitOpen('payments', 12), ScCode::CircuitOpen, Runtime::class, '[SC_6440] Circuit of service "payments" is open; call rejected; retry in 12 s.'];
@@ -151,6 +152,7 @@ final class ExceptionTest extends TestCase
         yield 'timeout' => [static fn(): Throwable => TimeoutException::timeout('payments', 2.5), ['service' => 'payments', 'seconds' => 2.5]];
         yield 'streamRejected' => [static fn(): Throwable => StreamRejectedException::streamRejected('events', 404), ['service' => 'events', 'status' => 404]];
         yield 'responseTooLarge' => [static fn(): Throwable => ResponseTooLargeException::responseTooLarge('files', 1024), ['service' => 'files', 'limit' => 1024]];
+        yield 'headersTooLarge' => [static fn(): Throwable => ResponseTooLargeException::headersTooLarge('files', 1024), ['service' => 'files', 'limit' => 1024]];
         yield 'channelClosed' => [static fn(): Throwable => ChannelClosedException::channelClosed('chat'), ['service' => 'chat']];
     }
 
